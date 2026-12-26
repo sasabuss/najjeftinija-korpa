@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="sr-Latn">
+<head>
+<meta charset="utf-8">
+<title>Najjeftinija korpa</title>
+<meta name="claude:search" content="Aplikacija za poređenje cena namirnica u radnjama u Srbiji. Kupac unese spisak za kupovinu, izabere proizvode ili „bilo koje“ mleko, hleb i slično, i vidi u kojoj radnji je ceo spisak najjeftiniji i koliko štedi. Mirne zelenosive boje i velika cenovna etiketa na vrhu. Drugi nazivi: korpa, spisak za kupovinu, grocery price comparison.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Unesi spisak za kupovinu i vidi u kojoj radnji je najjeftiniji.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%233b7562'/%3E%3Cpath d='M6 12h20l-3 13H9z' fill='%23ffffff'/%3E%3Cpath d='M11 12l4-7M21 12l-4-7' stroke='%23ffffff' stroke-width='2.5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="stil.css">
+<link rel="modulepreload" href="korpa.js">
+<link rel="modulepreload" href="pretraga.js">
+<link rel="modulepreload" href="tekst.js">
+</head>
+<body>
+<header class="traka">
+	<div class="sirina">
+		<h1>Najjeftinija korpa</h1>
+		<section id="etiketa" class="etiketa" aria-live="polite">
+			<p id="stanje">Učitavam cene…</p>
+			<progress id="napredak" max="100"></progress>
+		</section>
+	</div>
+</header>
+<main class="sirina">
+	<section aria-labelledby="naslov-spisak">
+		<div class="red-naslova">
+			<h2 id="naslov-spisak">Tvoj spisak</h2>
+			<button type="button" id="isprazni" class="tiho" hidden>Isprazni</button>
+		</div>
+		<form id="unos" autocomplete="off">
+			<label for="polje">Dodaj namirnicu ili nalepi ceo spisak</label>
+			<div class="polje-red">
+				<textarea id="polje" rows="1" maxlength="2000" placeholder="npr. mleko, hleb, jaja" enterkeyhint="search" disabled></textarea>
+				<button type="submit" class="glavno" id="dodaj" disabled>Nađi</button>
+			</div>
+		</form>
+		<div id="brzo" class="cipovi" aria-label="Brzo dodavanje"></div>
+		<p id="obavestenje" class="napomena" role="status" hidden></p>
+		<ul id="spisak" class="spisak"></ul>
+	</section>
+	<section aria-labelledby="naslov-radnje">
+		<h2 id="naslov-radnje">Ceo spisak po radnjama</h2>
+		<label class="prekidac"><input type="checkbox" id="zamene" checked> <span>Ako radnja nema izabrani proizvod, računaj najpovoljniji sličan</span></label>
+		<div id="radnje" class="radnje"></div>
+	</section>
+</main>
+<footer class="sirina">
+	<p id="izvor"></p>
+	<p>Cene su iz zvaničnih cenovnika koje lanci objavljuju za <a href="https://data.gov.rs" rel="noopener noreferrer">Portal otvorenih podataka</a>. Cena na kasi može da se razlikuje po objektu. Spisak se čuva samo u tvom pregledaču.</p>
+</footer>
+<dialog id="izbor" aria-labelledby="izbor-naslov">
+	<div class="izbor-vrh">
+		<div class="red-naslova">
+			<h2 id="izbor-naslov">Izaberi proizvod</h2>
+			<button type="button" id="zatvori" class="tiho">Zatvori</button>
+		</div>
+		<label for="trazi" class="skriveno">Pretraga proizvoda</label>
+		<input id="trazi" type="search" maxlength="60" autocomplete="off" placeholder="Pretraži proizvode">
+	</div>
+	<div id="ponuda" class="ponuda"></div>
+</dialog>
+<noscript><p class="sirina">Za računanje korpe potreban je JavaScript.</p></noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+name: Dnevne cene i sajt
+
+on:
+  schedule:
+    # Vreme je UTC. Drugo pokretanje hvata lance koji kasne sa cenovnikom.
+    - cron: "17 6 * * *"
+    - cron: "47 11 * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sajt
+  cancel-in-progress: false
+
+jobs:
+  napravi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run preuzmi
+      - run: npm run baza
+      - id: pages
+        uses: actions/configure-pages@v6
+      # Ako neki od sledećih koraka ne prođe, na sajtu ostaju prethodne cene.
+      - run: npm test
+      - run: npm run proveri
+        env:
+          SAJT: ${{ steps.pages.outputs.base_url }}
+      - run: npm run sajt
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: sajt
+
+  objavi:
+    needs: napravi
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.objava.outputs.page_url }}
+    steps:
+      - id: objava
+        uses: actions/deploy-pages@v5
