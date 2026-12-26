@@ -59,6 +59,8 @@ button { cursor: pointer; min-height: 44px; border: 0; border-radius: 10px; back
 .primary { background: var(--primary); color: #fff; font-weight: 600; padding-inline: 20px }
 .primary:disabled { opacity: .55; cursor: default }
 .quiet { color: var(--accent); font-weight: 600; padding-inline: 8px; margin-inline-end: -8px }
+.quiet:disabled { opacity: .55; cursor: default }
+.list-actions { display: flex; gap: 16px; flex: none }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px }
 form label { display: block; color: var(--muted); margin-bottom: 6px }
 .entry-row { display: flex; gap: 8px; align-items: flex-end }
