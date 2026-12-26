@@ -114,6 +114,8 @@ function removeItems(items, notice) {
 const hasType = (s) => s.kind === "type" || (s.kind === "product" && catalog.byKey.get(s.k)[FIELD.type] >= 0);
 const step = (s) => (s.kind === "product" && catalog.byKey.get(s.k)[FIELD.weighed] ? 0.5 : 1);
 
+const formatCount = (s) => (step(s) === 0.5 ? `${shortFormat.format(s.n)} kg` : `${s.n} ×`);
+
 function describeItem(s) {
 	if (s.kind === "text") return { label: s.t, detail: "Dodirni da izabereš proizvod" };
 	if (s.kind === "type") {
@@ -137,11 +139,11 @@ function includedNote(s, best) {
 }
 
 function renderList(best) {
-	$("clear-list").hidden = !state.items.length;
+	$("clear-list").hidden = $("download-list").hidden = !state.items.length;
 	$("list").replaceChildren(...state.items.map((s) => {
 		const { label, detail } = describeItem(s);
 		const k = step(s);
-		const countLabel = step(s) === 0.5 ? `${shortFormat.format(s.n)} kg` : `${s.n} ×`;
+		const countLabel = formatCount(s);
 		return el("li", {},
 			el("button", { type: "button", className: `name${s.kind === "text" ? " pending" : ""}`, onClick: () => openPicker(s) }, label, el("small", {}, detail)),
 			el("div", { className: "quantity" },
@@ -212,6 +214,50 @@ function render() {
 	renderList(r.best);
 	renderTag(r);
 	renderStores(r);
+}
+
+/* ---------- Downloading the list ---------- */
+
+function listContent() {
+	const { best, stores, savings, mostExpensive } = calculateBasket(catalog, state.items, { today, allowSubstitutes: state.allowSubstitutes });
+	const label = (s) => `${formatCount(s)} ${describeItem(s).label}`;
+	const content = { date: formatDate(today), lines: [], missing: [], others: [], pending: state.items.filter((s) => s.kind === "text").map((s) => s.t) };
+	if (!best) return content;
+	for (const x of best.items) {
+		if (!x.product) { content.missing.push(label(x.item)); continue; }
+		const name = x.product[FIELD.name];
+		const note = x.substituted ? `Zamena: ${name}, jer ${best.store.name} nema izabrani` : name === describeItem(x.item).label ? "" : name;
+		content.lines.push({ label: label(x.item), note, cost: formatMoney(x.cost) });
+	}
+	return {
+		...content,
+		store: best.store.name,
+		total: formatMoney(best.total),
+		savings: savings > 0 ? `Štediš ${formatMoney(savings)} u odnosu na ${mostExpensive.store.name}` : "",
+		others: stores.filter((q) => q !== best).map((q) => ({ store: q.store.name, total: formatMoney(q.total), note: q.missing.length ? `nema ${plural(q.missing.length, "stavku", "stavke", "stavki")}` : "" })),
+	};
+}
+
+async function downloadList() {
+	const button = $("download-list");
+	button.disabled = true;
+	try {
+		// The PDF library is large, so it loads only when someone needs it.
+		const { createListPdf } = await import("./pdf.js");
+		const url = URL.createObjectURL(await createListPdf(listContent()));
+		const link = el("a", { href: url, download: `spisak-${today}.pdf` });
+		document.body.append(link);
+		link.click();
+		link.remove();
+		// Some phones start reading the file a moment after the click.
+		setTimeout(() => URL.revokeObjectURL(url), 60_000);
+		notify("Spisak je preuzet kao PDF.");
+	} catch (err) {
+		console.error(err);
+		notify("PDF nije napravljen. Proveri internet vezu i pokušaj ponovo.");
+	} finally {
+		button.disabled = false;
+	}
 }
 
 /* ---------- Picking a product ---------- */
@@ -394,6 +440,7 @@ function bindEvents() {
 	$("allow-substitutes").checked = state.allowSubstitutes;
 	$("allow-substitutes").addEventListener("change", (d) => update(() => { state.allowSubstitutes = d.target.checked; }));
 	$("clear-list").addEventListener("click", () => removeItems([...state.items], "Spisak je ispražnjen."));
+	$("download-list").addEventListener("click", downloadList);
 	$("picker-close").addEventListener("click", () => $("picker").close());
 	$("picker").addEventListener("click", (d) => { if (d.target === $("picker")) $("picker").close(); });
 

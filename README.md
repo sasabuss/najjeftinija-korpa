@@ -37,6 +37,7 @@ price lists from the chains (CSV, about 70 MB)
 | `src/checks.js` | Compares new prices with the live site before publishing. |
 | `web/basket.js` | Basket maths, store ranking and savings. |
 | `web/search.js` | Search that ignores diacritics and accepts Cyrillic and Latin. |
+| `web/pdf.js` | The shopping list as a PDF, loaded only on demand. |
 | `web/app.js` | The user interface. |
 
 ## Publishing and daily prices
@@ -59,7 +60,7 @@ price lists from the chains (CSV, about 70 MB)
 - Names from price lists are shown as plain text, never as HTML. A test checks that the code has no `innerHTML`.
 - `Content-Security-Policy` allows only our own files. The headers live in `web/_headers` and `scripts/server.js`.
 - A stored list is validated when it is loaded.
-- The only external library is `csv-parse`, and it never reaches the shopper.
+- There are two external libraries. `csv-parse` never reaches the shopper. `jspdf` is served from our own site and loads only when someone downloads the list.
 
 ## Known limits
 
