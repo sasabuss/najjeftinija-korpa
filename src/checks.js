@@ -1,6 +1,7 @@
 import { FIELD } from "../web/basket.js";
 
-const MAX_AGE_DAYS = 5;
+export const MAX_AGE_DAYS = 5;
+export const ageInDays = (date, today) => (Date.parse(today) - Date.parse(date)) / 864e5;
 const MAX_DROP = 0.4;
 const MAX_PRICE_SHIFT = 1.35;
 
@@ -11,8 +12,7 @@ const MAX_PRICE_SHIFT = 1.35;
 export function findProblems({ info, products }, old, today) {
 	const problems = [];
 	for (const { source, date } of info.sources) {
-		const age = (Date.parse(today) - Date.parse(date)) / 864e5;
-		if (!(age <= MAX_AGE_DAYS)) problems.push(`${source}: price list is dated ${date}`);
+		if (!(ageInDays(date, today) <= MAX_AGE_DAYS)) problems.push(`${source}: price list is dated ${date}`);
 	}
 	if (!old) return problems;
 

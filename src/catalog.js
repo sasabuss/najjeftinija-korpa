@@ -1,5 +1,6 @@
 import { stem, words, simplify } from "../web/text.js";
 import { productKey } from "./barcode.js";
+import { ageInDays, MAX_AGE_DAYS } from "./checks.js";
 import { parseRow, currentRows } from "./price-list.js";
 import { stripPackCodes, parseQuantity } from "./quantity.js";
 import { STORES } from "./sources.js";
@@ -30,30 +31,64 @@ const withBrandCase = (name, brand) => {
 // Price list abbreviations that no shopper would ever type.
 const FULL_WORDS = { tp: "toalet papir", zp: "pasta za zube", det: "deterdzent", deter: "deterdzent", tec: "tecni", cok: "cokolada", coko: "cokolada", kob: "kobasica", sam: "sampon", omek: "omeksivac", bkb: "batak karabatak", kaps: "kapsule", kps: "kapsule", testen: "testenina", marg: "margarin", hr: "hrana", posudje: "sudovi", sud: "sudovi", hrenovka: "virsla", mozzarella: "mocarela", ketchup: "kecap", penne: "makarone", fusilli: "makarone" };
 
-/** Builds the catalog. Throws when a price list is incomplete, so bad data never reaches shoppers. */
-export async function buildCatalog(sources, filePath) {
+/**
+ * Chains sometimes use one barcode for different things: a price per kg and per piece,
+ * or a can and a box of 24 cans. Such prices must not be compared.
+ */
+const isSamePack = (a, b) => !a || !b || (Boolean(a.weighed) === Boolean(b.weighed) && (a.unit !== b.unit || Math.max(a.qty / b.qty, b.qty / a.qty) < 1.5));
+
+// Catches the boxes whose name does not say how many pieces are inside.
+const isSimilarPrice = (prices, price) => Object.values(prices).every((c) => Math.max(c.regular / price, price / c.regular) < 8);
+
+/** Reads one price list. Throws when it is incomplete, so bad data never reaches shoppers. */
+async function readSource(source, path, today) {
+	const rows = [];
+	let invalid = 0;
+	let date = "";
+	for await (const line of currentRows(path)) {
+		const r = parseRow(line);
+		if (!r) { invalid++; continue; }
+		if (!source.formats[r.format]) continue;
+		rows.push(r);
+		if (r.date > date) date = r.date;
+	}
+	if (rows.length < source.minRows) throw new Error(`${source.id}: only ${rows.length} current prices, expected at least ${source.minRows}`);
+	if (invalid > rows.length * 0.02) throw new Error(`${source.id}: ${invalid} invalid rows`);
+	if (source.optional && ageInDays(date, today) > MAX_AGE_DAYS) throw new Error(`${source.id}: price list is dated ${date}`);
+	return { rows, invalid, date };
+}
+
+/** Builds the catalog. A problem with an optional price list only leaves that chain out. */
+export async function buildCatalog(sources, filePath, today) {
 	const products = new Map();
 	const categories = new Map();
 	const report = [];
+	const skipped = [];
+	const activeStores = new Set();
 	let date = "";
 
 	for (const source of sources) {
-		let rowCount = 0;
-		let invalid = 0;
-		let sourceDate = "";
-		for await (const line of currentRows(filePath(source))) {
-			const r = parseRow(line);
-			if (!r) { invalid++; continue; }
+		let input;
+		try {
+			input = await readSource(source, filePath(source), today);
+		} catch (err) {
+			if (!source.optional) throw err;
+			skipped.push(err.message);
+			continue;
+		}
+		for (const r of input.rows) {
 			const store = source.formats[r.format];
-			if (!store) continue;
-			rowCount++;
-			if (r.date > sourceDate) sourceDate = r.date;
+			activeStores.add(store);
 			const name = tidyName(r.name);
 			const qty = parseQuantity({ ...r, unitPrice: source.unitPriceUnreliable ? null : r.unitPrice, multipacks: source.multipacks });
 			if (!categories.has(r.category)) categories.set(r.category, r.categoryName);
 
-			const key = productKey(r.barcode, source.id, name);
+			let key = productKey(r.barcode, source.id, name);
 			let p = products.get(key);
+			if (p && !(isSamePack(p.qty, qty) && isSimilarPrice(p.prices, r.price))) {
+				key = `${source.id}:${key}`;
+				p = products.get(key);
+			}
 			if (!p) products.set(key, (p = { key, name, brand: tidyBrand(r.brand), cat: r.category, qty, names: new Set(), prices: {} }));
 			p.names.add(`${name} ${r.brand}`);
 			p.brand ||= tidyBrand(r.brand);
@@ -63,10 +98,8 @@ export async function buildCatalog(sources, filePath) {
 			// Lidl sometimes lists the same barcode twice; the lower price applies.
 			if (!old || (next.sale ?? next.regular) < (old.sale ?? old.regular)) p.prices[store] = next;
 		}
-		if (rowCount < source.minRows) throw new Error(`${source.id}: only ${rowCount} current prices, expected at least ${source.minRows}`);
-		if (invalid > rowCount * 0.02) throw new Error(`${source.id}: ${invalid} invalid rows`);
-		report.push({ source: source.id, rowCount, invalid, date: sourceDate });
-		if (sourceDate > date) date = sourceDate;
+		report.push({ source: source.id, rowCount: input.rows.length, invalid: input.invalid, date: input.date });
+		if (input.date > date) date = input.date;
 	}
 
 	const list = [...products.values()].sort((a, b) => a.cat - b.cat || a.name.localeCompare(b.name, "sr"));
@@ -74,18 +107,18 @@ export async function buildCatalog(sources, filePath) {
 		p.type = findType([...p.names].map(simplify), p.cat, p.qty);
 		if (p.brand) p.name = withBrandCase(p.name, p.brand);
 	}
-	return { date, report, categories, list };
+	return { date, report, skipped, stores: STORES.filter((s) => activeStores.has(s.id)), categories, list };
 }
 
 /**
  * Compact shape for the browser. Each product is an array:
  * [key, name, brand, category, quantity, unit, weighed, type, extra words, [[store, regular, sale, sale end], ...]]
  */
-export function forBrowser({ date, report, categories, list }) {
+export function forBrowser({ date, report, stores, categories, list }) {
 	const rows = list.map((p) => {
 		const nameWords = new Set(words(`${p.name} ${p.brand}`).map(stem));
 		const extraWords = [...new Set([...p.names].flatMap(words).flatMap((r) => (FULL_WORDS[r] ? [r, ...FULL_WORDS[r].split(" ")] : [r])))].filter((r) => r.length > 1 && !nameWords.has(stem(r)));
-		const prices = STORES.flatMap(({ id }, i) => {
+		const prices = stores.flatMap(({ id }, i) => {
 			const c = p.prices[id];
 			return c ? [c.sale ? [i, c.regular, c.sale, c.saleEnd ?? ""] : [i, c.regular]] : [];
 		});
@@ -95,7 +128,7 @@ export function forBrowser({ date, report, categories, list }) {
 		version: 1,
 		date,
 		sources: report.map(({ source, date: d }) => ({ source, date: d })),
-		stores: STORES,
+		stores,
 		categories: Object.fromEntries([...categories].sort((a, b) => a[0] - b[0])),
 		types: TYPES.map(({ id, name, cat, unit, qty, tol, byWeight }) => ({ id, name, cat: cat[0], unit, qty, tol, ...(byWeight && { byWeight }) })),
 	};

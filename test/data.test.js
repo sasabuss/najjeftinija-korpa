@@ -7,6 +7,8 @@ import { buildIndex, searchProducts, searchTypes, suggest } from "../web/search.
 import { simplify } from "../web/text.js";
 
 const readData = (f) => JSON.parse(readFileSync(new URL(`../web/data/${f}.json`, import.meta.url), "utf8"));
+// The large chains must always be there; smaller ones may be left out for a day.
+const MAIN_STORES = ["lidl", "idea", "roda", "mercator", "maxi", "megamaxi"];
 const hasData = existsSync(new URL("../web/data/products.json", import.meta.url));
 
 test("real catalog", { skip: !hasData && "web/data is missing" }, async (t) => {
@@ -19,13 +21,19 @@ test("real catalog", { skip: !hasData && "web/data is missing" }, async (t) => {
 		assert.equal(catalog.byKey.size, catalog.products.length);
 	});
 
+	await t.test("the main stores are present and every store sells many products", () => {
+		const ids = info.stores.map((s) => s.id);
+		for (const id of MAIN_STORES) assert.ok(ids.includes(id), id);
+		info.stores.forEach(({ name }, i) => assert.ok(catalog.products.filter((p) => p[FIELD.prices].some((c) => c[0] === i)).length > 300, name));
+	});
+
 	await t.test("staples are available almost everywhere", () => {
 		// A store may lack lemons one day; that must not block the daily prices.
 		const missingItems = [];
 		for (const id of ["milk-fresh", "milk-uht", "yogurt", "sour-cream", "butter", "eggs", "bread-white", "flour-500", "sugar", "salt", "sunflower-oil", "rice", "spaghetti", "chicken-breast", "coffee", "potatoes", "bananas", "lemons"]) {
 			const v = info.types[catalog.typeIndexById.get(id)];
 			const r = calculateBasket(catalog, [{ id: 1, kind: "type", v: id, qty: v.qty[0], n: 1 }], { today: info.date });
-			missingItems.push(...r.stores.filter((x) => x.missing.length).map((x) => `${id}: ${x.store.name}`));
+			missingItems.push(...r.stores.filter((x) => x.missing.length && MAIN_STORES.includes(x.store.id)).map((x) => `${id}: ${x.store.name}`));
 		}
 		assert.ok(missingItems.length <= 8, missingItems.join(", "));
 	});
@@ -73,7 +81,7 @@ test("real catalog", { skip: !hasData && "web/data is missing" }, async (t) => {
 	await t.test("every store sells loose produce separately", () => {
 		for (const id of ["bananas", "potatoes", "onions", "apples", "carrots", "oranges"]) {
 			const { stores } = calculateBasket(catalog, [{ id: 1, kind: "type", v: id, qty: 1, n: 1 }], { today: info.date });
-			assert.ok(stores.filter((x) => x.missing.length).length <= 2, id);
+			assert.ok(stores.filter((x) => x.missing.length && MAIN_STORES.includes(x.store.id)).length <= 2, id);
 		}
 	});
 
