@@ -52,7 +52,7 @@ export async function buildCatalog(sources, filePath) {
 			const qty = parseQuantity({ ...r, unitPrice: source.unitPriceUnreliable ? null : r.unitPrice, multipacks: source.multipacks });
 			if (!categories.has(r.category)) categories.set(r.category, r.categoryName);
 
-			const key = productKey(r.barcode, source.id);
+			const key = productKey(r.barcode, source.id, name);
 			let p = products.get(key);
 			if (!p) products.set(key, (p = { key, name, brand: tidyBrand(r.brand), cat: r.category, qty, names: new Set(), prices: {} }));
 			p.names.add(`${name} ${r.brand}`);
