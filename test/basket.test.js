@@ -54,6 +54,15 @@ test("meat: weighed goods, two 500 g packs, and a 5 kg sack does not count as 1 
 	assert.equal(inStore(r, "c").missing.length, 1);
 });
 
+test("price times count gives the cost of every article", () => {
+	const items = [product("milk1", 3), type("milk", 2), type("meat", 2), product("meat-weighed", 1.5)];
+	for (const { items: articles } of calculateBasket(catalog, items, { today }).stores) {
+		for (const x of articles.filter((a) => a.product)) assert.ok(Math.abs(x.price * x.count - x.cost) < 0.01);
+	}
+	const [meat] = inStore(calculateBasket(catalog, [type("meat", 2)], { today }), "b").items;
+	assert.deepEqual([meat.price, meat.count, meat.cost], [350, 4, 1400]);
+});
+
 test("an incomplete basket never wins and never counts towards savings", () => {
 	const r = calculateBasket(catalog, [type("milk"), product("rare")], { today });
 	assert.equal(r.best.store.id, "b");

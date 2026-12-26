@@ -47,23 +47,24 @@ export function cheapestOfType(catalog, typeIndex, qty, store, today, tol) {
 	return bestMatch;
 }
 
+/** What one item costs in a store. "price" is for one pack (or 1 kg of weighed goods) and "count" is how many are needed. */
 function resolveItem(catalog, item, store, today, allowSubstitutes) {
 	if (item.kind === "type") {
 		const v = catalog.typeIndexById.get(item.v);
 		if (v === undefined) return null;
 		const x = cheapestOfType(catalog, v, item.qty, store, today);
-		return x && { product: x.p, cost: roundMoney(x.price.cost * x.n * item.n), onSale: x.price.onSale, substituted: false };
+		return x && { product: x.p, price: x.price.cost, count: x.n * item.n, cost: roundMoney(x.price.cost * x.n * item.n), onSale: x.price.onSale, substituted: false };
 	}
 	const p = catalog.byKey.get(item.k);
 	if (!p) return null;
 	const c = p[FIELD.prices].find((x) => x[0] === store);
 	if (c) {
 		const price = currentPrice(c, today);
-		return { product: p, cost: roundMoney(price.cost * item.n), onSale: price.onSale, substituted: false };
+		return { product: p, price: price.cost, count: item.n, cost: roundMoney(price.cost * item.n), onSale: price.onSale, substituted: false };
 	}
 	if (!allowSubstitutes || p[FIELD.type] < 0 || !p[FIELD.qty]) return null;
 	const x = cheapestOfType(catalog, p[FIELD.type], p[FIELD.qty], store, today, Math.max(catalog.info.types[p[FIELD.type]].tol, 0.1));
-	return x && { product: x.p, cost: roundMoney(x.price.cost * x.n * item.n), onSale: x.price.onSale, substituted: true };
+	return x && { product: x.p, price: x.price.cost, count: x.n * item.n, cost: roundMoney(x.price.cost * x.n * item.n), onSale: x.price.onSale, substituted: true };
 }
 
 /**
