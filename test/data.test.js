@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { calculateBasket, FIELD, prepareCatalog } from "../web/basket.js";
-import { searchProducts, searchTypes, buildIndex } from "../web/search.js";
+import { buildIndex, searchProducts, searchTypes, suggest } from "../web/search.js";
 import { simplify } from "../web/text.js";
 
 const readData = (f) => JSON.parse(readFileSync(new URL(`../web/data/${f}.json`, import.meta.url), "utf8"));
@@ -55,6 +55,14 @@ test("real catalog", { skip: !hasData && "web/data is missing" }, async (t) => {
 			for (const p of found.slice(0, 20)) assert.match(p[FIELD.brand], /^coca cola/i, p[FIELD.name]);
 			assert.ok(!found.some((p) => /^(next|fanta|sprite|schweppes|coccolino)$/i.test(p[FIELD.brand])), query);
 		}
+	});
+
+	await t.test("suggestions offer types first, then products", () => {
+		const milk = suggest(index, "mle");
+		assert.equal(milk.types[0], catalog.typeIndexById.get("milk-fresh"));
+		assert.equal(milk.types.length + milk.products.length, 7);
+		assert.match(suggest(index, "coca co").products[0][FIELD.brand], /^coca cola/i);
+		assert.deepEqual(suggest(index, "xqzw"), { types: [], products: [] });
 	});
 
 	await t.test("one typo still finds the product", () => {
