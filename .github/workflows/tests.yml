@@ -1,4 +1,4 @@
-name: Testovi
+name: Tests
 
 on: pull_request
 
@@ -6,7 +6,7 @@ permissions:
   contents: read
 
 jobs:
-  testovi:
+  test:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -18,7 +18,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npm run preuzmi
-      - run: npm run baza
+      - run: npm run download
+      - run: npm run build:data
       - run: npm test
-      - run: npm run sajt
+      - run: npm run build:site

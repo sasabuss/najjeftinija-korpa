@@ -1,0 +1,129 @@
+@font-face{font-family:'Barlow';font-weight:400;font-display:swap;src:url(fonts/barlow-latin-ext-400-normal.woff2) format('woff2');unicode-range:U+0, U+D, U+20, U+A0, U+100-113, U+116-12B, U+12D-130, U+133-137, U+139-13E, U+140-148, U+14A-14D, U+14F-151, U+154-17E, U+18F, U+192, U+1A0-1A1, U+1AF-1B0, U+1CD-1CE, U+1D4, U+1E5, U+1E7, U+1E9, U+1EF, U+1FF, U+218-21B, U+21F, U+228-229, U+237, U+259, U+292, U+2BC, U+2C7, U+2C9, U+2DD, U+300-301, U+303-304, U+308-309, U+323, U+1E80-1E85, U+1EF2-1EF9, U+2020, U+20A3, U+20BA, U+20BD, U+2113}
+@font-face{font-family:'Barlow';font-weight:400;font-display:swap;src:url(fonts/barlow-latin-400-normal.woff2) format('woff2');unicode-range:U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215}
+@font-face{font-family:'Barlow';font-weight:600;font-display:swap;src:url(fonts/barlow-latin-ext-600-normal.woff2) format('woff2');unicode-range:U+0, U+D, U+20, U+A0, U+100-113, U+116-12B, U+12D-130, U+133-137, U+139-13E, U+140-148, U+14A-14D, U+14F-151, U+154-17E, U+18F, U+192, U+1A0-1A1, U+1AF-1B0, U+1CD-1CE, U+1D4, U+1E5, U+1E7, U+1E9, U+1EF, U+1FF, U+218-21B, U+21F, U+228-229, U+237, U+259, U+292, U+2BC, U+2C7, U+2C9, U+2DD, U+300-301, U+303-304, U+308-309, U+323, U+1E80-1E85, U+1EF2-1EF9, U+2020, U+20A3, U+20BA, U+20BD, U+2113}
+@font-face{font-family:'Barlow';font-weight:600;font-display:swap;src:url(fonts/barlow-latin-600-normal.woff2) format('woff2');unicode-range:U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215}
+@font-face{font-family:'Barlow Condensed';font-weight:700;font-display:swap;src:url(fonts/barlow-condensed-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0, U+D, U+20, U+A0, U+100-113, U+116-12B, U+12D-130, U+133-137, U+139-13E, U+140-148, U+14A-14D, U+14F-151, U+154-17E, U+18F, U+192, U+1A0-1A1, U+1AF-1B0, U+1CD-1CE, U+1D4, U+1E5, U+1E7, U+1E9, U+1EF, U+1FF, U+218-21B, U+21F, U+228-229, U+237, U+259, U+292, U+2BC, U+2C7, U+2C9, U+2DD, U+300-301, U+303-304, U+308-309, U+323, U+1E80-1E85, U+1EF2-1EF9, U+2020, U+20A3, U+20BA, U+20BD, U+2113}
+@font-face{font-family:'Barlow Condensed';font-weight:700;font-display:swap;src:url(fonts/barlow-condensed-latin-700-normal.woff2) format('woff2');unicode-range:U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215}
+
+:root {
+	color-scheme: light dark;
+	--background: light-dark(#fbfcfa, #161c1a);
+	--surface: light-dark(#edf2ee, #222b27);
+	--text: light-dark(#26332e, #e3eae6);
+	--muted: light-dark(#5a6b64, #a3b3ab);
+	--line: light-dark(#dbe4de, #33403a);
+	--banner: light-dark(#dce8e0, #1f2b26);
+	--price-tag: light-dark(#ffffff, #2a3832);
+	--primary: light-dark(#3b7562, #3b7562);
+	--accent: light-dark(#2f6654, #93cdb7);
+	--bar: light-dark(#b9cdc2, #48594f);
+	--badge: light-dark(#d5e8dd, #34503f);
+	--substituted: light-dark(#f7ead9, #43372a);
+}
+:root[data-theme="light"] { color-scheme: light }
+:root[data-theme="dark"] { color-scheme: dark }
+
+* { box-sizing: border-box; min-width: 0 }
+[hidden] { display: none !important }
+body { margin: 0; background: var(--background); color: var(--text); font: 17px/1.5 Barlow, system-ui, sans-serif; overflow-x: clip }
+.container { max-width: 1160px; margin-inline: auto; padding-inline: 16px }
+h1, h2, .amount, .price { font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-weight: 700 }
+h1 { margin: 0; font-size: clamp(32px, 6vw, 46px); line-height: 1.05 }
+h2 { margin: 0; font-size: 27px; line-height: 1.1 }
+p { margin: 0 }
+a { color: var(--accent) }
+ul { list-style: none; margin: 0; padding: 0 }
+
+/* Header and the shelf price tag */
+.banner { background: var(--banner); padding-block: 20px 26px }
+.banner .container { display: grid; gap: 16px }
+.price-tag { background: var(--price-tag); border-radius: 12px; padding: 18px 20px; display: grid; gap: 4px 28px; box-shadow: 0 2px 14px rgb(38 51 46 / .08); min-height: 150px; align-content: center }
+.price-tag .store { font: 700 clamp(36px, 9vw, 60px)/1 "Barlow Condensed", sans-serif }
+.price-tag .amount { font-size: clamp(46px, 13vw, 88px); line-height: .95; font-variant-numeric: tabular-nums; white-space: nowrap }
+.price-tag .amount small { font-size: .42em; vertical-align: top; margin-inline-start: .12em; position: relative; top: .2em }
+.price-tag .savings { color: var(--accent); font-weight: 600; font-size: 19px }
+.price-tag .small-print { font-size: 15px }
+.price-tag progress { width: 100%; accent-color: var(--primary) }
+@media (min-width: 680px) {
+	.price-tag.filled { grid-template-columns: 1fr auto; align-items: end }
+	.price-tag.filled .amount { grid-column: 2; grid-row: 1 / span 3; align-self: center }
+}
+
+main { display: grid; gap: 40px; padding-block: 28px 40px }
+@media (min-width: 900px) { main { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; gap: 48px } }
+.heading-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px }
+
+/* Buttons and fields */
+button, input, textarea { font: inherit; color: inherit }
+button { cursor: pointer; min-height: 44px; border: 0; border-radius: 10px; background: none; padding: 0 14px }
+.primary { background: var(--primary); color: #fff; font-weight: 600; padding-inline: 20px }
+.primary:disabled { opacity: .55; cursor: default }
+.quiet { color: var(--accent); font-weight: 600; padding-inline: 8px; margin-inline-end: -8px }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px }
+form label { display: block; color: var(--muted); margin-bottom: 6px }
+.entry-row { display: flex; gap: 8px; align-items: flex-end }
+textarea, input[type="search"] { width: 100%; min-height: 48px; padding: 10px 14px; border: 2px solid var(--line); border-radius: 10px; background: var(--background); resize: none; font-size: 17px }
+.entry-row .primary { min-height: 48px }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px }
+@media (max-width: 679px) {
+	#quick-add { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding: 4px 16px; scrollbar-width: none }
+	#quick-add .chip { flex: none }
+}
+.chip { background: var(--surface); padding-inline: 14px; font-size: 16px }
+.chip[aria-pressed="true"] { background: var(--text); color: var(--background) }
+.note { margin-top: 14px; padding: 10px 14px; background: var(--surface); border-radius: 10px; font-size: 16px }
+
+/* List */
+.list { margin-top: 14px }
+.list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding-block: 10px; border-bottom: 1px solid var(--line) }
+.list .name { text-align: start; padding: 4px 0; line-height: 1.3; font-weight: 600 }
+.list .name small, .offers small, .items small { display: block; font-weight: 400; color: var(--muted); font-size: 15px }
+.included { grid-column: 1 / -1; font-size: 15px; color: var(--muted); line-height: 1.35 }
+.included.substituted { padding: 8px 12px; border-radius: 10px; background: var(--substituted); color: var(--text) }
+.included b { font-weight: 600 }
+.change-brand { grid-column: 1 / -1; justify-self: start; margin-inline-start: -8px; font-size: 16px }
+.list .pending { color: var(--accent) }
+.quantity { display: flex; align-items: center }
+.quantity button { width: 44px; padding: 0; font-size: 22px; background: var(--surface) }
+.quantity output { min-width: 62px; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600 }
+
+/* Store comparison */
+.toggle { display: flex; gap: 10px; align-items: center; min-height: 44px; margin-block: 6px 10px; font-size: 16px; color: var(--muted); line-height: 1.3 }
+.toggle input { width: 22px; height: 22px; flex: none; accent-color: var(--primary) }
+.stores details { border-bottom: 1px solid var(--line) }
+.stores summary { cursor: pointer; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding-block: 12px; align-items: baseline }
+.stores summary::-webkit-details-marker { display: none }
+.stores .store-name { font-weight: 600; font-size: 19px }
+.stores .price { font-size: 28px; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap }
+.stores .bar { grid-column: 1 / -1; height: 14px; background: var(--surface); border-radius: 3px; overflow: hidden }
+.stores .bar i { display: block; height: 100%; background: var(--bar) }
+.stores .best .bar i { background: var(--primary) }
+.stores .summary-text { color: var(--muted); font-size: 15px }
+.stores .more { color: var(--accent); font-size: 15px; font-weight: 600 }
+.stores .more::after { content: " +" }
+.stores [open] .more::after { content: " −" }
+.items { padding-bottom: 14px; font-size: 16px }
+.items li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding-block: 6px; line-height: 1.35 }
+.items b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums }
+.badge { display: inline-block; background: var(--badge); border-radius: 4px; padding: 0 6px; font-size: 14px; font-weight: 600 }
+
+/* Product picker */
+dialog { width: min(720px, 100%); max-width: 100%; height: min(860px, 92dvh); max-height: none; margin: auto auto 0; padding: 0; border: 0; border-radius: 12px 12px 0 0; background: var(--background); color: var(--text) }
+dialog[open] { display: flex; flex-direction: column }
+dialog::backdrop { background: rgb(20 30 26 / .45) }
+@media (min-width: 760px) { dialog { margin: auto; border-radius: 12px } }
+.picker-top { padding: 12px 16px; border-bottom: 1px solid var(--line) }
+.offers { overflow-y: auto; flex: 1; padding: 12px 16px 28px; overscroll-behavior: contain }
+.offers h3 { margin: 18px 0 4px; font-size: 17px; font-weight: 600 }
+.offers h3:first-child { margin-top: 0 }
+.offers .chips { margin-top: 6px }
+.any-brand { width: 100%; margin-top: 12px; padding: 12px 16px; background: var(--badge); text-align: start; font-weight: 600; line-height: 1.3 }
+.any-brand small { color: inherit }
+.product { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; text-align: start; padding: 10px 0; border-radius: 0; border-bottom: 1px solid var(--line); line-height: 1.3 }
+.product b { font-weight: 600 }
+.product .price { font-size: 24px; white-space: nowrap; text-align: end }
+@media (hover: hover) { .product:hover, .chip:not([aria-pressed="true"]):hover { background: var(--line) } }
+
+footer { padding-block: 20px 40px; color: var(--muted); font-size: 15px; display: grid; gap: 6px }
+footer p { max-width: 70ch }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
