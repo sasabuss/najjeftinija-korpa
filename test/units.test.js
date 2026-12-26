@@ -49,6 +49,12 @@ test("barcode: check digit and in-store codes", () => {
 	assert.notEqual(productKey("2702949000000", "lidl"), productKey("2702949000000", "idea"));
 });
 
+test("barcode: loose produce sharing one code of zeros stays separate", () => {
+	const zeros = "0000000000000";
+	assert.notEqual(productKey(zeros, "lidl", "Banane, rinfuz 1kg"), productKey(zeros, "lidl", "Limun, rinfuz 1kg"));
+	assert.equal(productKey(zeros, "lidl", "Banane, rinfuz 1kg"), productKey(zeros, "lidl", "BANANE, rinfuz 1kg"));
+});
+
 const row = (overrides = {}) => {
 	const k = ["1", "Mleko", "Mleko 1l", "Marka", "5449000000286", "l", "IDEA", "26-12-2026", "100", "100", "", "", "", "10", "VAZECI_CENOVNIK"];
 	for (const [i, v] of Object.entries(overrides)) k[i] = v;
@@ -88,6 +94,11 @@ test("types tell similar products apart", () => {
 	assert.equal(typeOf("ŠEĆER SMEÐI 1KG DEMERO", 12, kg), undefined);
 	assert.equal(typeOf("KUKURUZ ŠEĆERAC 400G", 7, kg), undefined);
 	assert.equal(typeOf("Pileći file ca. 1kg", 8, kg), "chicken-breast");
+	assert.equal(typeOf("Paradajz, rinfuz 1kg", 3, kg), "tomatoes");
+	assert.equal(typeOf("Paradajz cherry", 3, kg), undefined);
+	assert.equal(typeOf("Luk banana shallots 500g", 3, kg), undefined);
+	assert.equal(typeOf("Krompir kuvani pikanat 450g", 3, kg), undefined);
+	assert.equal(typeOf("Mlečna čokolada napolitanke 100g", 11, kg), undefined);
 	assert.equal(new Set(TYPES.map((v) => v.id)).size, TYPES.length);
 });
 

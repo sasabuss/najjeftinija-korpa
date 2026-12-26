@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { calculateBasket, FIELD, prepareCatalog } from "../web/basket.js";
 import { searchProducts, searchTypes, buildIndex } from "../web/search.js";
+import { simplify } from "../web/text.js";
 
 const readData = (f) => JSON.parse(readFileSync(new URL(`../web/data/${f}.json`, import.meta.url), "utf8"));
 const hasData = existsSync(new URL("../web/data/products.json", import.meta.url));
@@ -40,6 +41,32 @@ test("real catalog", { skip: !hasData && "web/data is missing" }, async (t) => {
 		assert.match(searchProducts(index, "coca cola")[0][FIELD.name], /cola/i);
 		assert.ok(searchProducts(index, "toalet papir zewa").length > 3);
 		assert.equal(searchProducts(index, "xqzw").length, 0);
+	});
+
+	await t.test("the first result is what the shopper meant", () => {
+		const expected = { mleko: /mleko/, jogurt: /jogurt/, feta: /\bfeta/, kifla: /kifl/, vino: /vino/, kobasica: /kobasic/, piletina: /pile/, "pileca prsa": /pile/, junetina: /june/, riba: /oslic|losos|pastrmk|skus|saran|sardin/, "koka kola": /coca/, kornfleks: /corn/, "kocka za supu": /kock.*sup/, "prasak za ves": /deterdz|det\b|prasak/, folija: /folij/, brokoli: /brokol/, "zelena salata": /salat/, banane: /banan/, paradajz: /^paradajz/, hljeb: /hleb/, mlijeko: /mleko/ };
+		for (const [query, name] of Object.entries(expected)) assert.match(simplify(searchProducts(index, query)[0]?.[FIELD.name] ?? ""), name, query);
+	});
+
+	await t.test("a brand search does not return other brands of the same distributor", () => {
+		for (const query of ["coca cola", "koka kola"]) {
+			const found = searchProducts(index, query);
+			assert.ok(found.length > 20, query);
+			for (const p of found.slice(0, 20)) assert.match(p[FIELD.brand], /^coca cola/i, p[FIELD.name]);
+			assert.ok(!found.some((p) => /^(next|fanta|sprite|schweppes|coccolino)$/i.test(p[FIELD.brand])), query);
+		}
+	});
+
+	await t.test("one typo still finds the product", () => {
+		for (const query of ["mlkeo", "jogrut", "cokolda", "krompri"]) assert.ok(searchProducts(index, query).length > 20, query);
+		assert.equal(searchTypes(index, "jogrut")[0], catalog.typeIndexById.get("yogurt"));
+	});
+
+	await t.test("every store sells loose produce separately", () => {
+		for (const id of ["bananas", "potatoes", "onions", "apples", "carrots", "oranges"]) {
+			const { stores } = calculateBasket(catalog, [{ id: 1, kind: "type", v: id, qty: 1, n: 1 }], { today: info.date });
+			assert.ok(stores.filter((x) => x.missing.length).length <= 2, id);
+		}
 	});
 
 	await t.test("search and calculation are fast", () => {

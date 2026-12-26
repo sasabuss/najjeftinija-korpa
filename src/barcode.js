@@ -1,3 +1,5 @@
+import { simplify } from "../web/text.js";
+
 /** Verifies the check digit of EAN-8, UPC and EAN-13 codes. */
 export function isValidEan(b) {
 	if (!/^\d+$/.test(b)) return false;
@@ -11,8 +13,10 @@ export function isValidEan(b) {
 /**
  * The same key in two chains means the same product.
  * Codes starting with 2 and invalid codes are assigned by each chain, so they are scoped to the chain.
+ * Lidl gives all loose fruit and vegetables the code 0000000000000, so those are told apart by name.
  */
-export function productKey(barcode, chain) {
+export function productKey(barcode, chain, name) {
 	const c = barcode.replace(/^0+/, "");
+	if (!c) return `${chain}:${simplify(name)}`;
 	return isValidEan(barcode) && !c.startsWith("2") ? c : `${chain}:${c}`;
 }
