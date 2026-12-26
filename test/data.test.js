@@ -48,6 +48,15 @@ test("real catalog", { skip: !hasData && "web/data is missing" }, async (t) => {
 		for (const [query, name] of Object.entries(expected)) assert.match(simplify(searchProducts(index, query)[0]?.[FIELD.name] ?? ""), name, query);
 	});
 
+	await t.test("a brand search does not return other brands of the same distributor", () => {
+		for (const query of ["coca cola", "koka kola"]) {
+			const found = searchProducts(index, query);
+			assert.ok(found.length > 20, query);
+			for (const p of found.slice(0, 20)) assert.match(p[FIELD.brand], /^coca cola/i, p[FIELD.name]);
+			assert.ok(!found.some((p) => /^(next|fanta|sprite|schweppes|coccolino)$/i.test(p[FIELD.brand])), query);
+		}
+	});
+
 	await t.test("one typo still finds the product", () => {
 		for (const query of ["mlkeo", "jogrut", "cokolda", "krompri"]) assert.ok(searchProducts(index, query).length > 20, query);
 		assert.equal(searchTypes(index, "jogrut")[0], catalog.typeIndexById.get("yogurt"));

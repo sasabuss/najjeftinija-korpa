@@ -12,9 +12,11 @@ export function buildIndex(catalog) {
 		const type = p[FIELD.type] >= 0 ? typeText[p[FIELD.type]] : "";
 		return ` ${words(`${p[FIELD.name]} ${p[FIELD.brand]} ${p[FIELD.words]}`).map(stem).join(" ")}${type}`;
 	});
+	const names = products.map((p) => words(p[FIELD.name]).map(stem));
+	const brands = products.map((p) => words(p[FIELD.brand]).map(stem));
 	const vocabulary = new Map();
 	for (const t of text) for (const w of t.split(" ")) if (w.length > 3) vocabulary.set(w, (vocabulary.get(w) ?? 0) + 1);
-	return { catalog, text, typeTerms, typeText, vocabulary };
+	return { catalog, text, typeTerms, typeText, vocabulary, names, brands };
 }
 
 const STOP_WORDS = new Set(["za", "od", "sa", "na", "u", "i"]);
@@ -73,6 +75,18 @@ function rankTypes(index, wanted) {
 
 export const searchTypes = (index, query) => rankTypes(index, fixTypos(index, terms(query)));
 
+/** True if the brand starts with the typed words: "coca cola" fits "Coca Cola" and "Coca Cola Zero". */
+const isBrand = (brand, wanted) => brand.length >= wanted.length && wanted.every((r, i) => brand[i] === r.word || r.starts.includes(brand[i]));
+
+/**
+ * Price lists often end a name with the distributor: "Sok jabuka Next 1l coca cola".
+ * When the shopper asks for a brand, that ending must not make Next look like Coca Cola.
+ */
+function isOnlyDistributor(name, wanted) {
+	const at = name.findIndex((w) => w === wanted[0].word || wanted[0].starts.includes(w));
+	return at < 0 || (at > 0 && name.length - at <= wanted.length);
+}
+
 /** Searches all products; every typed word must start some word of the name. */
 export function searchProducts(index, query) {
 	const wanted = fixTypos(index, terms(query));
@@ -90,9 +104,14 @@ export function searchProducts(index, query) {
 		if (rank >= 0) points += Math.max(12, 24 - rank * 4);
 		if (wanted[0].starts.some((s) => t.startsWith(` ${s}`))) points += 8;
 		for (const r of wanted) if (isWhole(t, r)) points += 8;
-		hits.push({ p, points });
+		hits.push({ p, points, ofBrand: isBrand(index.brands[i], wanted), onlyDistributor: isOnlyDistributor(index.names[i], wanted) });
 	}
-	return hits.sort((a, b) => b.points - a.points).map((x) => x.p);
+	// "Coca cola" asks for a brand; "vino" does not, although a few brands start with that word.
+	const brandWanted = !types.length && hits.filter((x) => x.ofBrand).length > hits.length * 0.3;
+	return hits
+		.filter((x) => !brandWanted || x.ofBrand || !x.onlyDistributor)
+		.sort((x, y) => (brandWanted && y.ofBrand - x.ofBrand) || y.points - x.points)
+		.map((x) => x.p);
 }
 
 /** Turns "mleko, hleb" or a multi-line list into items. The comma in "1,5 l" does not split. */
