@@ -48,13 +48,16 @@ function isOneTypoAway(a, b) {
 	return a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
 }
 
-/** Replaces a word that no product contains with the most common word one typo away. */
+/** Replaces a word that almost no product contains with the most common word one typo away. */
 function fixTypos(index, wanted) {
 	return wanted.map((term) => {
-		if (term.word.length < 4 || /\d/.test(term.word) || index.text.some((t) => matches(t, term))) return term;
-		let best = null;
+		if (term.word.length < 4 || /\d/.test(term.word)) return term;
+		// Price lists have typos too, so one or two hits do not prove that the word is right.
+		let hits = 0;
+		for (const t of index.text) if (matches(t, term) && ++hits > 2) return term;
+		let best = hits ? { word: term.word, count: hits * 20 } : null;
 		for (const [word, count] of index.vocabulary) if (count > (best?.count ?? 0) && isOneTypoAway(term.word, word)) best = { word, count };
-		return best ? { word: best.word, starts: [best.word] } : term;
+		return best && best.word !== term.word ? { word: best.word, starts: [best.word] } : term;
 	});
 }
 
@@ -98,7 +101,9 @@ export function searchProducts(index, query) {
 		const t = index.text[i];
 		if (!wanted.every((r) => matches(t, r))) continue;
 		const p = products[i];
-		let points = p[FIELD.prices].length * 2;
+		let points = Math.min(p[FIELD.prices].length, 6) * 2;
+		// The words may come from another chain's name for the same barcode.
+		if (wanted.every((r) => matches(` ${index.names[i].join(" ")}`, r))) points += 8;
 		// Only a type that answers the query counts, so "kifla" does not put plain bread first.
 		const rank = types.indexOf(p[FIELD.type]);
 		if (rank >= 0) points += Math.max(12, 24 - rank * 4);

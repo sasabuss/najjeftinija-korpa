@@ -49,13 +49,14 @@
 		<h2 id="stores-heading">Ceo spisak po radnjama</h2>
 		<label class="toggle"><input type="checkbox" id="allow-substitutes" checked> <span>Ako radnja nema izabrani proizvod, računaj najpovoljniji sličan</span></label>
 		<div id="stores" class="stores"></div>
+		<button type="button" id="all-stores" class="quiet" aria-controls="stores" hidden></button>
 	</section>
 	<section id="receipt" class="receipt" aria-label="Račun za najjeftiniju radnju" hidden></section>
 	</div>
 </main>
 <footer class="container">
 	<p id="data-source"></p>
-	<p>Cene su iz zvaničnih cenovnika koje lanci objavljuju za <a href="https://data.gov.rs" rel="noopener noreferrer">Portal otvorenih podataka</a>. Cena na kasi može da se razlikuje po objektu. Spisak se čuva samo u tvom pregledaču.</p>
+	<p>Cene su iz zvaničnih cenovnika koje lanci objavljuju za <a href="https://data.gov.rs" rel="noopener noreferrer">Portal otvorenih podataka</a>. Poredimo lance koji imaju radnje u Nišu; u Metrou se kupuje samo uz njihovu karticu. Cena na kasi može da se razlikuje po objektu. Spisak se čuva samo u tvom pregledaču.</p>
 </footer>
 <dialog id="picker" aria-labelledby="picker-heading">
 	<div class="picker-top">

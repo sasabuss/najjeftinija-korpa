@@ -41,6 +41,11 @@ test("quantity: weighed goods and packs with a free item", () => {
 	assert.equal(row({ name: "Krastavac dugi komad", category: 3, rawUnit: "kg", price: 99.99, unitPrice: null }), null);
 });
 
+test("quantity: eggs are counted, not weighed", () => {
+	assert.deepEqual(parseQuantity({ name: "JAJA M 10/1 53-63GR", rawUnit: "kom", category: 1, price: 199, unitPrice: 343.1 }), { qty: 10, unit: "kom" });
+	assert.deepEqual(parseQuantity({ name: "Kruška", rawUnit: "kgr", category: 3, price: 150, unitPrice: 150 }), { qty: 1, unit: "kg", weighed: true });
+});
+
 test("barcode: check digit and in-store codes", () => {
 	assert.ok(isValidEan("5449000000286"));
 	assert.ok(!isValidEan("5449000000287"));
@@ -71,6 +76,7 @@ test("price list row: a sale must be lower and current", () => {
 test("price list row: invalid rows are rejected", () => {
 	assert.equal(row({ 8: "" }), null);
 	assert.equal(row({ 8: "0" }), null);
+	assert.equal(row({ 8: "1.00" }), null);
 	assert.equal(row({ 7: "juče" }), null);
 	assert.equal(parseRow("a;b;c"), null);
 	assert.equal(row({ 2: 'Sok "Fresh 1l' }).name, 'Sok "Fresh 1l');
@@ -96,6 +102,9 @@ test("types tell similar products apart", () => {
 	assert.equal(typeOf("Pileći file ca. 1kg", 8, kg), "chicken-breast");
 	assert.equal(typeOf("Paradajz, rinfuz 1kg", 3, kg), "tomatoes");
 	assert.equal(typeOf("Paradajz cherry", 3, kg), undefined);
+	assert.equal(typeOf("Paradajz plavi", 3, kg), undefined);
+	assert.equal(typeOf("Paprika crvena džak cca 6 kg", 3, kg), undefined);
+	assert.equal(typeOf("Pileci file cca 3kg vakuum", 8, kg), undefined);
 	assert.equal(typeOf("Luk banana shallots 500g", 3, kg), undefined);
 	assert.equal(typeOf("Krompir kuvani pikanat 450g", 3, kg), undefined);
 	assert.equal(typeOf("Mlečna čokolada napolitanke 100g", 11, kg), undefined);

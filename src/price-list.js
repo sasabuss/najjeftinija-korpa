@@ -25,7 +25,8 @@ export function parseRow(line) {
 	if (k?.length !== COLUMN_COUNT) return null;
 	const price = toNumber(k[8]);
 	const date = parseDate(k[7]);
-	if (!(price > 0) || !date || !k[2].trim()) return null;
+	// A price of 1 dinar is a placeholder, not an offer.
+	if (!(price > 1) || !date || !k[2].trim()) return null;
 
 	let sale = toNumber(k[10]);
 	const saleStart = parseDate(k[11]);

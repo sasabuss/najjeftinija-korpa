@@ -40,11 +40,15 @@ export function quantityFromName(name) {
  * "unitPrice" is the official price per kg/l, or null if it cannot be trusted for that chain.
  */
 export function parseQuantity({ name, rawUnit, category, price, unitPrice, multipacks = false }) {
-	const j = simplify(rawUnit);
+	const j = simplify(rawUnit).replace(/^kgr$/, "kg");
 	const approximate = /(?<![a-z])cca?(?![a-z])|(?<![a-z])ca\.?\s?\d/.test(simplify(name));
 	let k = quantityFromName(name);
 	// For bags and diapers "120L" and "7-14KG" describe the use, not the quantity.
 	if (k && k.unit !== "kom" && [19, 20, 23].includes(category) && /\b(kes[ae]|vrec|pelen)/.test(simplify(name))) k = null;
+
+	// "JAJA M 10/1 53-63GR": the weight is that of one egg.
+	const eggs = category === 1 && k?.unit === "kg" && /\bjaj[ae]\b.*?(?<![\d.,/])(\d+)\/1(?![\d/])/.exec(simplify(name));
+	if (eggs) k = { qty: Number(eggs[1]), unit: "kom" };
 
 	if (unitPrice) {
 		const samePrice = Math.abs(unitPrice - price) < 0.02;

@@ -8,7 +8,7 @@ import { SOURCES } from "../src/sources.js";
 const DIR = new URL("../raw/", import.meta.url);
 await mkdir(DIR, { recursive: true });
 
-async function download({ id, url }) {
+async function download({ id, url, optional }) {
 	const destination = new URL(`${id}.csv`, DIR);
 	const partial = new URL(`${id}.csv.part`, DIR);
 	for (let attempt = 1; ; attempt++) {
@@ -17,12 +17,15 @@ async function download({ id, url }) {
 			if (!response.ok) throw new Error(`HTTP ${response.status}`);
 			await pipeline(Readable.fromWeb(response.body), createWriteStream(partial));
 			const { size } = await stat(partial);
-			if (size < 200_000) throw new Error(`file is too small (${size} B)`);
+			if (size < 100_000) throw new Error(`file is too small (${size} B)`);
 			await rename(partial, destination);
 			return `${id}: ${(size / 1e6).toFixed(1)} MB`;
 		} catch (err) {
 			await rm(partial, { force: true });
-			if (attempt === 3) throw new Error(`${id}: ${err.message}`);
+			if (attempt === 3) {
+				if (optional) return `SKIPPED ${id}: ${err.message}`;
+				throw new Error(`${id}: ${err.message}`);
+			}
 			await new Promise((r) => setTimeout(r, attempt * 3000));
 		}
 	}

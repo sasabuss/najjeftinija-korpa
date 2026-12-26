@@ -183,11 +183,17 @@ function renderTag(r) {
 		smallPrint && el("p", { className: "small-print" }, `${smallPrint}.`) || "");
 }
 
+const VISIBLE_STORES = 5;
+let showAllStores = false;
+
 function renderStores(r) {
 	const openStores = new Set([...$("stores").querySelectorAll("details[open]")].map((d) => d.dataset.store));
+	$("all-stores").hidden = !r.best || r.stores.length <= VISIBLE_STORES;
+	$("all-stores").textContent = showAllStores ? "Prikaži samo najpovoljnije" : `Prikaži sve radnje (${r.stores.length})`;
+	$("all-stores").setAttribute("aria-expanded", String(showAllStores));
 	if (!r.best) return $("stores").replaceChildren(el("p", {}, "Poređenje se pojavljuje čim izabereš prvi proizvod."));
 	const highest = Math.max(...r.stores.map((q) => q.total));
-	$("stores").replaceChildren(...r.stores.map((q) => {
+	$("stores").replaceChildren(...r.stores.slice(0, showAllStores ? undefined : VISIBLE_STORES).map((q) => {
 		const info = [
 			q.missing.length ? `Nema ${plural(q.missing.length, "stavku", "stavke", "stavki")}` : "Ima ceo spisak",
 			q.substituted && `ubačeno drugo: ${plural(q.substituted, "proizvod", "proizvoda", "proizvoda")}`,
@@ -464,6 +470,7 @@ function bindEvents() {
 	$("allow-substitutes").checked = state.allowSubstitutes;
 	$("allow-substitutes").addEventListener("change", (d) => update(() => { state.allowSubstitutes = d.target.checked; }));
 	$("clear-list").addEventListener("click", () => removeItems([...state.items], "Spisak je ispražnjen."));
+	$("all-stores").addEventListener("click", () => { showAllStores = !showAllStores; render(); });
 	$("download-list").addEventListener("click", downloadList);
 	$("picker-close").addEventListener("click", () => $("picker").close());
 	$("picker").addEventListener("click", (d) => { if (d.target === $("picker")) $("picker").close(); });
