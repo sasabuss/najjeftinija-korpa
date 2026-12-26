@@ -229,7 +229,7 @@ function renderReceipt({ best }) {
 		el("p", { className: "receipt-date" }, `Račun za tvoj spisak, cene od ${formatDate(catalog.info.date)}`),
 		el("ul", {}, ...best.items.map(row)),
 		el("p", { className: "receipt-total" }, el("span", {}, "Ukupno"), el("span", { className: "price" }, formatMoney(best.total))),
-		el("p", { className: "receipt-note" }, "Informativni pregled, nije fiskalni račun."));
+		el("p", { className: "receipt-note" }, "Cena kese nije uračunata. Informativni pregled, nije fiskalni račun."));
 }
 
 function render() {
