@@ -87,7 +87,10 @@ textarea, input[type="search"] { width: 100%; min-height: 48px; padding: 10px 14
 .included { grid-column: 1 / -1; font-size: 15px; color: var(--muted); line-height: 1.35 }
 .included.substituted { padding: 8px 12px; border-radius: 10px; background: var(--substituted); color: var(--text) }
 .included b { font-weight: 600 }
-.change-brand { grid-column: 1 / -1; justify-self: start; margin-inline-start: -8px; font-size: 16px }
+.item-actions { grid-column: 1 / -1; display: flex; justify-content: space-between; margin-inline-start: -8px }
+.item-actions button { font-size: 16px }
+.item-actions .remove-item { margin-inline-start: auto; color: var(--text) }
+.quantity button:disabled { opacity: .4; cursor: default }
 .list .pending { color: var(--accent) }
 .quantity { display: flex; align-items: center }
 .quantity button { width: 44px; padding: 0; font-size: 22px; background: var(--surface) }
