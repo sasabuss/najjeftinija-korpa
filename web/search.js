@@ -114,6 +114,18 @@ export function searchProducts(index, query) {
 		.map((x) => x.p);
 }
 
+/** A few quick choices for what is being typed: grocery types first, then products. */
+export function suggest(index, query, limit = 7) {
+	const types = searchTypes(index, query).slice(0, 3);
+	return { types, products: searchProducts(index, query).slice(0, limit - types.length) };
+}
+
+/** The item being typed: the last one, so "mleko, hle" gives "hle". */
+export const lastItem = (text) => splitList(text.split(/\n|;|,(?!\d)/).at(-1))[0] ?? "";
+
+/** The typed text without its last item: "mleko, hle" leaves "mleko, ". */
+export const withoutLastItem = (text) => text.slice(0, Math.max(...[...text.matchAll(/\n|;|,(?!\d)/g)].map((m) => m.index + 1), 0)).replace(/([,;])$/, "$1 ");
+
 /** Turns "mleko, hleb" or a multi-line list into items. The comma in "1,5 l" does not split. */
 export function splitList(text) {
 	return text

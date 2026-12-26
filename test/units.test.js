@@ -5,7 +5,7 @@ import { tidyName } from "../src/catalog.js";
 import { parseRow } from "../src/price-list.js";
 import { parseQuantity, quantityFromName } from "../src/quantity.js";
 import { findType, TYPES } from "../src/types.js";
-import { splitList } from "../web/search.js";
+import { lastItem, splitList, withoutLastItem } from "../web/search.js";
 import { stem, simplify } from "../web/text.js";
 
 test("text: diacritics, Cyrillic and case endings are normalised", () => {
@@ -105,4 +105,11 @@ test("types tell similar products apart", () => {
 test("a pasted list is split into items", () => {
 	assert.deepEqual(splitList("mleko, hleb\n- jaja\n2. ulje 1,5 l;;"), ["mleko", "hleb", "jaja", "ulje 1,5 l"]);
 	assert.equal(splitList("a,".repeat(500)).length, 60);
+});
+
+test("suggestions follow the item being typed", () => {
+	for (const [text, last, rest] of [["mle", "mle", ""], ["mleko, hle", "hle", "mleko, "], ["mleko\nja", "ja", "mleko\n"], ["ulje 1,5 l", "ulje 1,5 l", ""], ["mleko, ", "", "mleko, "], ["", "", ""]]) {
+		assert.equal(lastItem(text), last, text);
+		assert.equal(withoutLastItem(text), rest, text);
+	}
 });

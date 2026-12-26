@@ -1,5 +1,5 @@
 import { calculateBasket, cheapestOfType, FIELD, packsNeeded, prepareCatalog, currentPrice } from "./basket.js";
-import { searchProducts, searchTypes, buildIndex, splitList } from "./search.js";
+import { buildIndex, lastItem, searchProducts, searchTypes, splitList, suggest, withoutLastItem } from "./search.js";
 
 const $ = (id) => document.getElementById(id);
 const STORAGE_KEY = "basket-v1";
@@ -305,6 +305,73 @@ function renderOffers() {
 	$("offers").replaceChildren(...parts);
 }
 
+/* ---------- Suggestions while typing ---------- */
+
+function hideSuggestions() {
+	$("suggestions").hidden = true;
+	$("suggestions").replaceChildren();
+}
+
+/** Runs a suggestion and leaves the field ready for the next item. */
+function takeSuggestion(action) {
+	const field = $("entry-text");
+	field.value = withoutLastItem(field.value);
+	field.dispatchEvent(new Event("input"));
+	hideSuggestions();
+	field.focus();
+	action();
+}
+
+function renderSuggestions() {
+	const query = lastItem($("entry-text").value);
+	if (query.length < 2) return hideSuggestions();
+	const { types, products } = suggest(index, query);
+	if (!types.length && !products.length) return hideSuggestions();
+	const option = (label, detail, price, action) => el("button", { type: "button", className: "suggestion", onClick: () => takeSuggestion(action) },
+		el("span", {}, label, el("small", {}, detail)), price && el("span", { className: "price" }, price));
+	$("suggestions").replaceChildren(
+		...types.map((i) => {
+			const v = catalog.info.types[i];
+			return option(v.name, "Izaberi količinu i proizvođača", null, () => { openPicker(null, v.name); setPicker({ type: i, qty: v.qty[0] }); });
+		}),
+		...products.map((p) => {
+			const c = lowestPrice(p);
+			const size = p[FIELD.weighed] ? "cena za 1 kg" : formatQuantity(p[FIELD.qty], p[FIELD.unit]);
+			return option(p[FIELD.name], [size, `najniže: ${c.store}`].filter(Boolean).join(" · "), formatMoney(c.cost), () => { update(() => addItem({ kind: "product", k: p[FIELD.key], n: 1 })); notify(`Dodato: ${p[FIELD.name]}.`); });
+		}),
+		el("button", { type: "button", className: "suggestion quiet", onClick: () => takeSuggestion(() => openPicker(null, query)) }, `Prikaži sve za „${query}“`));
+	const wasHidden = $("suggestions").hidden;
+	$("suggestions").hidden = false;
+	// On a phone the keyboard covers half the screen, so the field moves to the top.
+	if (wasHidden && window.innerWidth < 680) $("entry").scrollIntoView({ block: "start" });
+}
+
+function bindSuggestions() {
+	const field = $("entry-text");
+	const box = $("suggestions");
+	let debounce;
+	field.addEventListener("input", (d) => {
+		clearTimeout(debounce);
+		// A pasted list goes through the picker instead, item by item.
+		if (d.inputType === "insertFromPaste" && splitList(field.value).length > 1) return hideSuggestions();
+		debounce = setTimeout(renderSuggestions, 120);
+	});
+	$("entry").addEventListener("submit", () => { clearTimeout(debounce); hideSuggestions(); });
+	$("entry").addEventListener("keydown", (d) => {
+		if (box.hidden) return;
+		if (d.key === "Escape") { hideSuggestions(); field.focus(); return; }
+		if (d.key !== "ArrowDown" && d.key !== "ArrowUp") return;
+		const options = [field, ...box.children];
+		const at = options.indexOf(document.activeElement);
+		// Arrows inside a multi-line list still move the cursor.
+		if (at < 0 || (at === 0 && (d.key === "ArrowUp" || field.selectionStart < field.value.length))) return;
+		d.preventDefault();
+		options[Math.min(options.length - 1, Math.max(0, at + (d.key === "ArrowDown" ? 1 : -1)))].focus();
+	});
+	document.addEventListener("pointerdown", (d) => { if (!$("entry").contains(d.target)) hideSuggestions(); });
+	$("entry").addEventListener("focusout", (d) => { if (d.relatedTarget && !$("entry").contains(d.relatedTarget)) hideSuggestions(); });
+}
+
 /* ---------- Loading ---------- */
 
 async function download(filePath, onProgress) {
@@ -375,6 +442,7 @@ async function start() {
 	}
 	state = loadState();
 	bindEvents();
+	bindSuggestions();
 	render();
 	if (state.isExample) notify("Ovo je primer spiska. Čim dodaš svoju namirnicu, primer nestaje.");
 	else if (state.dropped > 0) notify(`${plural(state.dropped, "proizvoda", "proizvoda", "proizvoda")} sa spiska više nema u cenovnicima, pa su uklonjeni.`);

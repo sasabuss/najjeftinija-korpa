@@ -64,6 +64,12 @@ form label { display: block; color: var(--muted); margin-bottom: 6px }
 .entry-row { display: flex; gap: 8px; align-items: flex-end }
 textarea, input[type="search"] { width: 100%; min-height: 48px; padding: 10px 14px; border: 2px solid var(--line); border-radius: 10px; background: var(--background); resize: none; font-size: 17px }
 .entry-row .primary { min-height: 48px }
+#entry { position: relative }
+.suggestions { position: absolute; z-index: 2; inset: calc(100% + 6px) 0 auto; max-height: 60dvh; overflow-y: auto; background: var(--price-tag); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 28px rgb(20 30 26 / .22); padding: 6px }
+.suggestion { width: 100%; min-height: 48px; margin: 0; padding: 6px 10px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; text-align: start; line-height: 1.25 }
+.suggestion small { display: block; color: var(--muted); font-size: 15px }
+.suggestion .price { font-size: 21px; white-space: nowrap }
+.suggestion:focus-visible { outline-offset: -3px }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px }
 @media (max-width: 679px) {
 	#quick-add { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding: 4px 16px; scrollbar-width: none }
@@ -122,7 +128,7 @@ dialog::backdrop { background: rgb(20 30 26 / .45) }
 .product { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; text-align: start; padding: 10px 0; border-radius: 0; border-bottom: 1px solid var(--line); line-height: 1.3 }
 .product b { font-weight: 600 }
 .product .price { font-size: 24px; white-space: nowrap; text-align: end }
-@media (hover: hover) { .product:hover, .chip:not([aria-pressed="true"]):hover { background: var(--line) } }
+@media (hover: hover) { .product:hover, .suggestion:hover, .chip:not([aria-pressed="true"]):hover { background: var(--line) } }
 
 footer { padding-block: 20px 40px; color: var(--muted); font-size: 15px; display: grid; gap: 6px }
 footer p { max-width: 70ch }
