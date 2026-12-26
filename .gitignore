@@ -1,4 +1,4 @@
 node_modules/
-izvor/
-sajt/
-web/podaci/
+raw/
+dist/
+web/data/

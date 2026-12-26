@@ -1,8 +1,8 @@
-name: Dnevne cene i sajt
+name: Publish site
 
 on:
   schedule:
-    # Vreme je UTC. Drugo pokretanje hvata lance koji kasne sa cenovnikom.
+    # Times are UTC. The second run catches chains that publish their price list late.
     - cron: "17 6 * * *"
     - cron: "47 11 * * *"
   push:
@@ -13,11 +13,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: sajt
+  group: publish
   cancel-in-progress: false
 
 jobs:
-  napravi:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -29,22 +29,22 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npm run preuzmi
-      - run: npm run baza
+      - run: npm run download
+      - run: npm run build:data
       - id: pages
         uses: actions/configure-pages@v6
-      # Ako neki od sledećih koraka ne prođe, na sajtu ostaju prethodne cene.
+      # If any step below fails, the site keeps the previous prices.
       - run: npm test
-      - run: npm run proveri
+      - run: npm run check:data
         env:
-          SAJT: ${{ steps.pages.outputs.base_url }}
-      - run: npm run sajt
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+      - run: npm run build:site
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: sajt
+          path: dist
 
-  objavi:
-    needs: napravi
+  deploy:
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -52,7 +52,7 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.objava.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - id: objava
+      - id: deployment
         uses: actions/deploy-pages@v5

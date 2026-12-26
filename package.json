@@ -1,14 +1,14 @@
 {
-	"name": "cene-aplikacija",
+	"name": "najjeftinija-korpa",
 	"private": true,
 	"type": "module",
 	"engines": { "node": ">=22" },
 	"scripts": {
-		"preuzmi": "node skripte/preuzmi.js",
-		"baza": "node skripte/napravi-bazu.js",
-		"proveri": "node skripte/proveri-bazu.js",
-		"sajt": "node skripte/pripremi-sajt.js",
-		"start": "node skripte/server.js",
+		"download": "node scripts/download.js",
+		"build:data": "node scripts/build-catalog.js",
+		"check:data": "node scripts/check-catalog.js",
+		"build:site": "node scripts/build-site.js",
+		"start": "node scripts/server.js",
 		"test": "node --test test/*.test.js"
 	},
 	"dependencies": { "csv-parse": "^7.0.3" }

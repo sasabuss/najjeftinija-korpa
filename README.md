@@ -1,64 +1,68 @@
 # Najjeftinija korpa
 
-Kupac unese spisak, izabere proizvode ili „bilo koje“ mleko, hleb i slično, i vidi u kojoj radnji je ceo spisak najjeftiniji.
+"The cheapest basket": a shopper in Serbia types a grocery list, picks exact products or "any" milk, bread and so on, and sees which store sells the whole list for the least money.
 
-## Pokretanje
+Live site: https://sasabuss.github.io/najjeftinija-korpa/
 
-Potreban je Node.js 22 ili noviji.
+Code, comments and commits are in English. Text that shoppers see is in Serbian.
+
+## Getting started
+
+You need Node.js 22 or newer.
 
 ```
 npm install
-npm run preuzmi   # preuzima cenovnike lanaca u izvor/
-npm run baza      # pravi web/podaci/
+npm run download    # downloads the chains' price lists into raw/
+npm run build:data  # builds web/data/
 npm test
-npm start         # http://localhost:3000
+npm start           # http://localhost:3000
 ```
 
-## Kako radi
+## How it works
 
 ```
-cenovnici lanaca (CSV, oko 70 MB)
-   -> skripte/preuzmi.js        preuzimanje, tri pokušaja, stari fajl ostaje ako novi nije dobar
-   -> skripte/napravi-bazu.js   čišćenje, količine, vrste, spajanje po barkodu
-   -> web/podaci/*.json         oko 0,8 MB kompresovano
-   -> web/                      pretraga i računanje u pregledaču kupca
+price lists from the chains (CSV, about 70 MB)
+   -> scripts/download.js        three attempts; the old file stays if the new one is not valid
+   -> scripts/build-catalog.js   cleanup, quantities, types, merging by barcode
+   -> web/data/*.json            about 0.8 MB compressed
+   -> web/                       search and basket maths in the shopper's browser
 ```
 
-| Fajl | Posao |
+| File | Purpose |
 | --- | --- |
-| `src/izvori.js` | Spisak lanaca i radnji. Novi lanac se dodaje ovde. |
-| `src/citac.js` | Čita i proverava red cenovnika, uključujući rok sniženja. |
-| `src/kolicina.js` | Izvlači količinu iz naziva: „6x1,5l“, „10/1“, „ca. 400g“. |
-| `src/vrste.js` | Pravila za vrste („sveže mleko“, „pileći file“) koje omogućavaju „bilo koje“ i zamene. |
-| `web/korpa.js` | Računanje spiska, redosled radnji i ušteda. |
-| `web/pretraga.js` | Pretraga bez kvačica, na ćirilici i latinici. |
-| `web/app.js` | Ekran. |
+| `src/sources.js` | Chains and stores. New chains are added here. |
+| `src/price-list.js` | Reads and validates price list rows, including sale periods. |
+| `src/quantity.js` | Extracts the quantity from a name: "6x1,5l", "10/1", "ca. 400g". |
+| `src/types.js` | Rules for grocery types (fresh milk, chicken breast) that power "any brand" and substitutes. |
+| `src/checks.js` | Compares new prices with the live site before publishing. |
+| `web/basket.js` | Basket maths, store ranking and savings. |
+| `web/search.js` | Search that ignores diacritics and accepts Cyrillic and Latin. |
+| `web/app.js` | The user interface. |
 
-## Sajt i dnevne cene
+## Publishing and daily prices
 
-`.github/workflows/sajt.yml` dva puta dnevno preuzima cenovnike, pravi bazu, pušta testove i objavljuje sajt na GitHub Pages. Isto radi posle svake izmene koda.
+`.github/workflows/publish.yml` runs twice a day and after every change on `main`. It downloads the price lists, builds the catalog, runs the tests and publishes to GitHub Pages. `.github/workflows/tests.yml` runs the tests on every pull request.
 
-- Objava staje ako je cenovnik stariji od pet dana, ako radnja izgubi više od 40% proizvoda ili ako se cene odjednom promene više od 35%. Na sajtu tada ostaju prethodne cene, a GitHub šalje mejl.
-- Posao nema nijednu lozinku i ima samo dozvolu da objavi sajt.
-- GitHub gasi zakazane poslove u javnom repozitorijumu posle 60 dana bez izmene koda. Uključuje se ponovo na kartici Actions. Sajt upozorava kupca kada su cene starije od tri dana.
+- Publishing stops if a price list is older than five days, if a store loses more than 40% of its products, or if prices suddenly shift by more than 35%. The site then keeps the previous prices and GitHub sends an email.
+- The job holds no passwords and may only publish the site.
+- GitHub disables scheduled jobs in a public repository after 60 days without activity. They can be enabled again on the Actions tab. The site warns shoppers when prices are more than three days old.
 
-## Odluke i razlozi
+## Decisions
 
-- **Nema servera ni baze podataka.** Sajt su samo fajlovi. Jeftinije je, brže i nema šta da se hakuje na serveru. Server će biti potreban tek za naloge ili deljenje spiska između uređaja.
-- **Spisak ostaje kod kupca**, u njegovom pregledaču. Ne skupljamo lične podatke.
-- **Radnja sa nepotpunim spiskom ne može da pobedi**, a ušteda se računa samo prema radnjama kojima nedostaju iste stavke.
-- **Zamena je uvek označena** i može da se isključi.
+- **No server and no database.** The site is only files. That is cheaper, faster and leaves no server to attack. A server becomes necessary only for accounts or for sharing lists between devices.
+- **The list stays with the shopper**, in their browser. We collect no personal data.
+- **A store with an incomplete basket cannot win**, and savings are measured only against stores missing the same items.
+- **Substitutes are always marked** and can be turned off.
 
-## Bezbednost
+## Security
 
-- Nazivi iz cenovnika se prikazuju kao običan tekst, nikad kao HTML. Test proverava da u kodu nema `innerHTML`.
-- `Content-Security-Policy` dozvoljava samo naše fajlove. Zaglavlja su u `web/_headers` i `skripte/server.js`.
-- Sačuvani spisak se proverava pri učitavanju.
-- Jedina spoljna biblioteka je `csv-parse` i ne stiže do kupca.
-- Ako cenovnik stigne nepotpun, pravljenje baze staje i ostaju prethodne cene.
+- Names from price lists are shown as plain text, never as HTML. A test checks that the code has no `innerHTML`.
+- `Content-Security-Policy` allows only our own files. The headers live in `web/_headers` and `scripts/server.js`.
+- A stored list is validated when it is loaded.
+- The only external library is `csv-parse`, and it never reaches the shopper.
 
-## Poznata ograničenja
+## Known limits
 
-- Cene su po formatu radnje (na primer sve radnje Maxi), a ne po pojedinačnom objektu.
-- Vrste se prepoznaju po nazivu, pa pojedini proizvodi mogu da budu pogrešno svrstani. Ispravka je red u `src/vrste.js`.
-- Pod „bilo koje“ se ne razlikuju kvalitet i klasa, na primer jaja S i L.
+- Prices are per store format (for example all Maxi stores), not per individual shop.
+- Types are recognised by name, so some products may be misclassified. The fix is a line in `src/types.js`.
+- "Any" does not distinguish quality or class, for example size S and L eggs.
