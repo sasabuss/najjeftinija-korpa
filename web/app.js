@@ -147,11 +147,13 @@ function renderList(best) {
 		return el("li", {},
 			el("button", { type: "button", className: `name${s.kind === "text" ? " pending" : ""}`, onClick: () => openPicker(s) }, label, el("small", {}, detail)),
 			el("div", { className: "quantity" },
-				el("button", { type: "button", "aria-label": s.n > k ? `Smanji: ${label}` : `Ukloni: ${label}`, onClick: () => (s.n > k ? update(() => { s.n -= k; }) : removeItems([s], `Uklonjeno: ${label}.`)) }, s.n > k ? "−" : "×"),
+				el("button", { type: "button", "aria-label": `Smanji: ${label}`, disabled: s.n <= k, onClick: () => update(() => { s.n = Math.max(k, s.n - k); }) }, "−"),
 				el("output", {}, countLabel),
 				el("button", { type: "button", "aria-label": `Povećaj: ${label}`, disabled: s.n >= 99, onClick: () => update(() => { s.n = Math.min(99, s.n + k); }) }, "+")),
 			includedNote(s, best),
-			hasType(s) && el("button", { type: "button", className: "quiet change-brand", "aria-label": `Izaberi proizvođača: ${label}`, onClick: () => openPicker(s, undefined, true) }, s.kind === "type" ? "Izaberi proizvođača" : "Promeni proizvođača"));
+			el("div", { className: "item-actions" },
+				hasType(s) && el("button", { type: "button", className: "quiet", "aria-label": `Izaberi proizvođača: ${label}`, onClick: () => openPicker(s, undefined, true) }, s.kind === "type" ? "Izaberi proizvođača" : "Promeni proizvođača"),
+				el("button", { type: "button", className: "quiet remove-item", "aria-label": `Ukloni: ${label}`, onClick: () => removeItems([s], `Uklonjeno: ${label}.`) }, "× Ukloni")));
 	}));
 }
 
