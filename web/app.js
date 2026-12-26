@@ -209,11 +209,33 @@ function renderStores(r) {
 	}));
 }
 
+/** The best store's basket as a receipt, with the price of every article. */
+function renderReceipt({ best }) {
+	const box = $("receipt");
+	box.hidden = !best;
+	if (!best) return;
+	const row = (x) => {
+		if (!x.product) return el("li", {}, el("span", {}, describeItem(x.item).label), el("b", {}, "nema"));
+		const count = x.product[FIELD.weighed] ? `${shortFormat.format(x.count)} kg` : shortFormat.format(x.count);
+		return el("li", {},
+			el("span", {}, x.product[FIELD.name], " ", x.onSale && el("span", { className: "badge" }, "sniženo"), " ", x.substituted && el("span", { className: "badge" }, "zamena"),
+				el("small", {}, `${count} × ${formatMoney(x.price)}`)),
+			el("b", {}, formatMoney(x.cost)));
+	};
+	box.replaceChildren(
+		el("h2", {}, best.store.name),
+		el("p", { className: "receipt-date" }, `Račun za tvoj spisak, cene od ${formatDate(catalog.info.date)}`),
+		el("ul", {}, ...best.items.map(row)),
+		el("p", { className: "receipt-total" }, el("span", {}, "Ukupno"), el("span", { className: "price" }, formatMoney(best.total))),
+		el("p", { className: "receipt-note" }, "Informativni pregled, nije fiskalni račun."));
+}
+
 function render() {
 	const r = calculateBasket(catalog, state.items, { today, allowSubstitutes: state.allowSubstitutes });
 	renderList(r.best);
 	renderTag(r);
 	renderStores(r);
+	renderReceipt(r);
 }
 
 /* ---------- Downloading the list ---------- */
