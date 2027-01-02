@@ -31,6 +31,12 @@ export function nearbyStores(shops, origin, radiusKm, chosen = null) {
 /** About 100 m of precision is enough to rank shops, so the exact position is never kept. */
 export const roundPosition = ({ latitude, longitude }) => ({ lat: Math.round(latitude * 1000) / 1000, lon: Math.round(longitude * 1000) / 1000 });
 
+/** Opens the shop in Google Maps. These links are free and need no key; nothing is sent before the tap. */
+export const mapLink = (shop, name) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name}, ${shop.address}, Niš`)}`;
+
+/** The center of Niš, used only to order the shops before the location is known. */
+export const CITY_CENTER = { lat: 43.3209, lon: 21.8958 };
+
 /** Stored data can be old or corrupted, so everything is validated. */
 export function readPlace(raw, shops) {
 	const isCoordinate = (x, limit) => typeof x === "number" && Math.abs(x) <= limit;
@@ -38,6 +44,8 @@ export function readPlace(raw, shops) {
 	return {
 		origin,
 		radius: RADII_KM.includes(raw?.radius) ? raw.radius : DEFAULT_RADIUS_KM,
+		// The shopper asked us to forget the location, so we do not ask for it again on our own.
+		declined: raw?.declined === true,
 		shop: shops.find((s) => shopId(s) === raw?.shop) ?? null,
 	};
 }
