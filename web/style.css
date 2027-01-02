@@ -68,7 +68,8 @@ textarea, input[type="search"] { width: 100%; min-height: 48px; padding: 10px 14
 .entry-row .primary { min-height: 48px }
 #entry { position: relative }
 .suggestions { position: absolute; z-index: 2; inset: calc(100% + 6px) 0 auto; max-height: 60dvh; overflow-y: auto; background: var(--price-tag); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 28px rgb(20 30 26 / .22); padding: 6px }
-.suggestion { width: 100%; min-height: 48px; margin: 0; padding: 6px 10px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; text-align: start; line-height: 1.25 }
+.suggestion { width: 100%; min-height: 48px; margin: 0; padding: 6px 10px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; text-align: start; line-height: 1.25 }
+.suggestion.quiet { display: block }
 .suggestion small { display: block; color: var(--muted); font-size: 15px }
 .suggestion .price { font-size: 21px; white-space: nowrap }
 .suggestion:focus-visible { outline-offset: -3px }
@@ -102,9 +103,14 @@ textarea, input[type="search"] { width: 100%; min-height: 48px; padding: 10px 14
 .shop-select label { display: block; color: var(--muted); font-size: 16px; margin-bottom: 4px }
 select { font: inherit; color: inherit; width: 100%; min-height: 48px; padding: 8px 12px; border: 2px solid var(--line); border-radius: 10px; background: var(--background) }
 
+/* Product pictures. The tile stays light in dark mode too, because most photos have a light background. */
+.thumb { width: 56px; height: 56px; flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 8px; background: var(--surface); color: var(--muted); font: 700 24px/1 "Barlow Condensed", sans-serif }
+.thumb img { width: 100%; height: 100%; object-fit: contain; background: #fff }
+.suggestion .thumb { width: 44px; height: 44px }
+
 /* List */
 .list { margin-top: 14px }
-.list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding-block: 10px; border-bottom: 1px solid var(--line) }
+.list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding-block: 10px; border-bottom: 1px solid var(--line) }
 .list .name { text-align: start; padding: 4px 0; line-height: 1.3; font-weight: 600 }
 .list .name small, .offers small, .items small { display: block; font-weight: 400; color: var(--muted); font-size: 15px }
 .included { grid-column: 1 / -1; font-size: 15px; color: var(--muted); line-height: 1.35 }
@@ -165,7 +171,7 @@ dialog::backdrop { background: rgb(20 30 26 / .45) }
 .offers .chips { margin-top: 6px }
 .any-brand { width: 100%; margin-top: 12px; padding: 12px 16px; background: var(--badge); text-align: start; font-weight: 600; line-height: 1.3 }
 .any-brand small { color: inherit }
-.product { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; text-align: start; padding: 10px 0; border-radius: 0; border-bottom: 1px solid var(--line); line-height: 1.3 }
+.product { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; text-align: start; padding: 10px 0; border-radius: 0; border-bottom: 1px solid var(--line); line-height: 1.3 }
 .product b { font-weight: 600 }
 .product .price { font-size: 24px; white-space: nowrap; text-align: end }
 @media (hover: hover) { .product:hover, .suggestion:hover, .chip:not([aria-pressed="true"]):hover { background: var(--line) } }

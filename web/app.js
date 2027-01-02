@@ -115,6 +115,18 @@ function removeItems(items, notice) {
 }
 
 const hasType = (s) => s.kind === "type" || (s.kind === "product" && catalog.byKey.get(s.k)[FIELD.type] >= 0);
+/** A small square with the picture, or with the first letter when there is no picture. Decorative: the name is next to it. */
+function thumbnail(p, name = p[FIELD.name]) {
+	const box = el("span", { className: "thumb", "aria-hidden": "true" });
+	const showLetter = () => box.replaceChildren((name.match(/\p{L}/u)?.[0] ?? "").toUpperCase());
+	if (!p?.[FIELD.picture]) { showLetter(); return box; }
+	const img = el("img", { alt: "", loading: "lazy", decoding: "async", width: 56, height: 56 });
+	img.addEventListener("error", showLetter);
+	img.src = `pictures/${p[FIELD.key]}.webp`;
+	box.append(img);
+	return box;
+}
+
 const step = (s) => (s.kind === "product" && catalog.byKey.get(s.k)[FIELD.weighed] ? 0.5 : 1);
 
 const formatCount = (s) => (step(s) === 0.5 ? `${shortFormat.format(s.n)} kg` : `${s.n} ×`);
@@ -147,7 +159,10 @@ function renderList(best) {
 		const { label, detail } = describeItem(s);
 		const k = step(s);
 		const countLabel = formatCount(s);
+		// "Any milk" shows the milk that is counted, the same one that the line under it names.
+		const shown = s.kind === "product" ? catalog.byKey.get(s.k) : best?.items.find((q) => q.item === s)?.product;
 		return el("li", {},
+			thumbnail(shown, label),
 			el("button", { type: "button", className: `name${s.kind === "text" ? " pending" : ""}`, onClick: () => openPicker(s) }, label, el("small", {}, detail)),
 			el("div", { className: "quantity" },
 				el("button", { type: "button", "aria-label": `Smanji: ${label}`, disabled: s.n <= k, onClick: () => update(() => { s.n = Math.max(k, s.n - k); }) }, "−"),
@@ -373,6 +388,7 @@ function productButton(p) {
 	const c = lowestPrice(p, store);
 	const detail = [p[FIELD.brand], p[FIELD.weighed] ? "cena za 1 kg" : formatQuantity(p[FIELD.qty], p[FIELD.unit]), store !== null ? "" : p[FIELD.prices].length > 1 ? `${plural(p[FIELD.prices].length, "radnja", "radnje", "radnji")}, najniže: ${c.store}` : `samo ${c.store}`].filter(Boolean).join(" · ");
 	return el("button", { type: "button", className: "product", onClick: () => choose({ kind: "product", k: p[FIELD.key] }) },
+		thumbnail(p),
 		el("span", {}, el("b", {}, p[FIELD.name]), " ", c.onSale && el("span", { className: "badge" }, "sniženo"), el("small", {}, detail)),
 		el("span", { className: "price" }, formatMoney(c.cost)));
 }
@@ -453,17 +469,17 @@ function renderSuggestions() {
 	const store = place.shop ? catalog.info.stores.findIndex((s) => s.id === place.shop.store) : null;
 	const { types, products } = suggest(index, query, store);
 	if (!types.length && !products.length) return hideSuggestions();
-	const option = (label, detail, price, action) => el("button", { type: "button", className: "suggestion", onClick: () => takeSuggestion(action) },
-		el("span", {}, label, el("small", {}, detail)), price && el("span", { className: "price" }, price));
+	const option = (picture, label, detail, price, action) => el("button", { type: "button", className: "suggestion", onClick: () => takeSuggestion(action) },
+		picture, el("span", {}, label, el("small", {}, detail)), price && el("span", { className: "price" }, price));
 	$("suggestions").replaceChildren(
 		...types.map((i) => {
 			const v = catalog.info.types[i];
-			return option(v.name, "Izaberi količinu i proizvođača", null, () => { openPicker(null, v.name); setPicker({ type: i, qty: v.qty[0] }); });
+			return option(thumbnail(null, v.name), v.name, "Izaberi količinu i proizvođača", null, () => { openPicker(null, v.name); setPicker({ type: i, qty: v.qty[0] }); });
 		}),
 		...products.map((p) => {
 			const c = lowestPrice(p, store);
 			const size = p[FIELD.weighed] ? "cena za 1 kg" : formatQuantity(p[FIELD.qty], p[FIELD.unit]);
-			return option(p[FIELD.name], [size, store === null ? `najniže: ${c.store}` : c.store].filter(Boolean).join(" · "), formatMoney(c.cost), () => { update(() => addItem({ kind: "product", k: p[FIELD.key], n: 1 })); notify(`Dodato: ${p[FIELD.name]}.`); });
+			return option(thumbnail(p), p[FIELD.name], [size, store === null ? `najniže: ${c.store}` : c.store].filter(Boolean).join(" · "), formatMoney(c.cost), () => { update(() => addItem({ kind: "product", k: p[FIELD.key], n: 1 })); notify(`Dodato: ${p[FIELD.name]}.`); });
 		}),
 		el("button", { type: "button", className: "suggestion quiet", onClick: () => takeSuggestion(() => openPicker(null, query)) }, `Prikaži sve za „${query}“`));
 	const wasHidden = $("suggestions").hidden;
