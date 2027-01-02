@@ -13,6 +13,7 @@ You need Node.js 22 or newer.
 ```
 npm install
 npm run download    # downloads the chains' price lists into raw/
+npm run build:pictures  # optional: small product pictures in web/pictures/
 npm run build:data  # builds web/data/
 npm test
 npm start           # http://localhost:3000
@@ -39,6 +40,8 @@ price lists from the chains (CSV, about 110 MB)
 | `web/search.js` | Search that ignores diacritics and accepts Cyrillic and Latin. |
 | `src/shops.json` | Addresses and coordinates of the shops in Niš, edited by hand. |
 | `web/shops.js` | Distances, and which chains have a shop nearby. |
+| `src/pictures.js` | Chooses the front photo and its crop, and lists photos to hide. |
+| `src/pictures.json` | Which photo belongs to which barcode. Made by `scripts/find-pictures.js`, not by hand. |
 | `web/pdf.js` | The shopping list as a PDF, loaded only on demand. |
 | `web/app.js` | The user interface. |
 
@@ -50,6 +53,15 @@ price lists from the chains (CSV, about 110 MB)
 - Smaller chains are marked `optional`. If their price list cannot be downloaded, is incomplete or is older than five days, the site is published without that chain, and it returns on its own once the list is fine.
 - The job holds no passwords and may only publish the site.
 - GitHub disables scheduled jobs in a public repository after 60 days without activity. They can be enabled again on the Actions tab. The site warns shoppers when prices are more than three days old.
+
+## Product pictures
+
+Photos come from [Open Food Facts](https://world.openfoodfacts.org), matched by barcode, under CC BY-SA 3.0. The footer names the source and the licence, and that must stay.
+
+- `scripts/build-pictures.js` downloads each photo from the project's public bucket, applies the contributor's crop and saves a picture of about 3 KB. Publishing keeps the finished pictures in the GitHub Actions cache.
+- Shoppers load pictures from our own site, so nobody else learns what they look at. Only pictures on the screen are loaded.
+- A product without a picture shows its first letter. If pictures cannot be made, the site is published without them.
+- To hide a bad photo, add its barcode to `HIDDEN` in `src/pictures.js`. To pick up new photos, run `scripts/find-pictures.js` (the steps are at its top).
 
 ## Decisions
 
@@ -65,10 +77,11 @@ price lists from the chains (CSV, about 110 MB)
 - Names from price lists are shown as plain text, never as HTML. A test checks that the code has no `innerHTML`.
 - `Content-Security-Policy` allows only our own files. The headers live in `web/_headers` and `scripts/server.js`.
 - A stored list is validated when it is loaded.
-- There are two external libraries. `csv-parse` never reaches the shopper. `jspdf` is served from our own site and loads only when someone downloads the list.
+- There are three external libraries. `csv-parse` and `sharp` (pictures) never reach the shopper. `jspdf` is served from our own site and loads only when someone downloads the list.
 
 ## Known limits
 
+- About one product in five has a picture. Loose fruit, vegetables and fresh meat almost never do. Photos are taken by volunteers, so some are poor or show older packaging.
 - The app covers the grocery chains on data.gov.rs with stores in Niš: Lidl, Idea, Roda, Mercator, Maxi, Mega Maxi, Gomex, Aman, Zlatan trag, Leon, Rič, Tekijanka, Čutura, Mere, Svetofor and Metro. DIS has stores in Niš but was not in the portal's price list search on 26 December 2026.
 - Some chains leave goods out of their lists, for example Zlatan trag and Rič publish almost no loose fruit and vegetables.
 - Prices are per store format (for example all Maxi stores), not per individual shop.

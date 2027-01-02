@@ -7,6 +7,8 @@
 	},
 	"scripts": {
 		"download": "node scripts/download.js",
+		"build:pictures": "node scripts/build-pictures.js",
+		"find:pictures": "node scripts/find-pictures.js",
 		"build:data": "node scripts/build-catalog.js",
 		"check:data": "node scripts/check-catalog.js",
 		"build:site": "node scripts/copy-vendor.js && node scripts/build-site.js",
@@ -15,6 +17,7 @@
 	},
 	"dependencies": {
 		"csv-parse": "^7.0.3",
-		"jspdf": "4.2.1"
+		"jspdf": "4.2.1",
+		"sharp": "^0.35.6"
 	}
 }

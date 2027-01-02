@@ -113,9 +113,9 @@ export async function buildCatalog(sources, filePath, today) {
 
 /**
  * Compact shape for the browser. Each product is an array:
- * [key, name, brand, category, quantity, unit, weighed, type, extra words, [[store, regular, sale, sale end], ...]]
+ * [key, name, brand, category, quantity, unit, weighed, type, extra words, [[store, regular, sale, sale end], ...], 1 if it has a picture]
  */
-export function forBrowser({ date, report, stores, categories, list }) {
+export function forBrowser({ date, report, stores, categories, list }, hasPicture = () => false) {
 	const rows = list.map((p) => {
 		const nameWords = new Set(words(`${p.name} ${p.brand}`).map(stem));
 		const extraWords = [...new Set([...p.names].flatMap(words).flatMap((r) => (FULL_WORDS[r] ? [r, ...FULL_WORDS[r].split(" ")] : [r])))].filter((r) => r.length > 1 && !nameWords.has(stem(r)));
@@ -123,7 +123,7 @@ export function forBrowser({ date, report, stores, categories, list }) {
 			const c = p.prices[id];
 			return c ? [c.sale ? [i, c.regular, c.sale, c.saleEnd ?? ""] : [i, c.regular]] : [];
 		});
-		return [p.key, p.name, p.brand, p.cat, p.qty?.qty ?? 0, p.qty?.unit ?? "", p.qty?.weighed ? 1 : 0, p.type, extraWords.join(" "), prices];
+		return [p.key, p.name, p.brand, p.cat, p.qty?.qty ?? 0, p.qty?.unit ?? "", p.qty?.weighed ? 1 : 0, p.type, extraWords.join(" "), prices, ...(hasPicture(p.key) ? [1] : [])];
 	});
 	const info = {
 		version: 1,

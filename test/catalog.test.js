@@ -31,6 +31,7 @@ test("a missing, short or stale optional price list only leaves that chain out",
 	const { info, rows } = forBrowser(catalog);
 	assert.deepEqual(info.stores.map((s) => s.id), ["lidl", "ric"]);
 	assert.deepEqual(rows[0].at(-1), [[0, 90], [1, 80]]);
+	assert.deepEqual(forBrowser(catalog, (key) => key === COCA_COLA).rows[0].slice(-2), [[[0, 90], [1, 80]], 1]);
 });
 
 test("a problem with a main price list stops the build", async (t) => {

@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 import { gzip } from "node:zlib";
 
 const WEB_ROOT = fileURLToPath(new URL("../web/", import.meta.url));
-const MIME_TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8", ".woff2": "font/woff2", ".ttf": "font/ttf" };
+const MIME_TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8", ".woff2": "font/woff2", ".ttf": "font/ttf", ".webp": "image/webp" };
 
 // The same headers are in web/_headers, for hosts that support them.
 export const SECURITY_HEADERS = {
@@ -33,7 +33,7 @@ export const server = createServer(async (req, response) => {
 	if (!filePath.startsWith(WEB_ROOT) || !mimeType) return respond(404, "Not found");
 	try {
 		const content = await readFile(filePath);
-		const compress = !filePath.endsWith(".woff2") && /\bgzip\b/.test(req.headers["accept-encoding"] ?? "");
+		const compress = !/\.(woff2|webp)$/.test(filePath) && /\bgzip\b/.test(req.headers["accept-encoding"] ?? "");
 		respond(200, compress ? await promisify(gzip)(content) : content, { "Content-Type": mimeType, "Cache-Control": "no-cache", Vary: "Accept-Encoding", ...(compress && { "Content-Encoding": "gzip" }) });
 	} catch {
 		respond(404, "Not found");
