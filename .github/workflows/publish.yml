@@ -29,6 +29,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
+      # If a chain's server fails today, its last good price list is used. Lists older than five days are left out.
+      - uses: actions/cache/restore@v6
+        with:
+          path: raw
+          key: price-lists-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: price-lists-
       - run: npm run download
       - run: npm run build:data
       - id: pages
@@ -38,6 +44,11 @@ jobs:
       - run: npm run check:data
         env:
           SITE_URL: ${{ steps.pages.outputs.base_url }}
+      # Saved only after all checks pass, so a broken list is never kept.
+      - uses: actions/cache/save@v6
+        with:
+          path: raw
+          key: price-lists-${{ github.run_id }}-${{ github.run_attempt }}
       - run: npm run build:site
       - uses: actions/upload-pages-artifact@v5
         with:

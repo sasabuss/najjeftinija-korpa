@@ -33,6 +33,15 @@ test("a missing, short or stale optional price list only leaves that chain out",
 	assert.deepEqual(rows[0].at(-1), [[0, 90], [1, 80]]);
 });
 
+test("every store carries the date of its own price list", async (t) => {
+	const { info } = forBrowser(await build(t, [source("lidl"), source("leon", { optional: true })], {
+		lidl: [line({ format: "lidl" })],
+		leon: [line({ format: "leon", date: "22-12-2026" })],
+	}));
+	assert.equal(info.date, TODAY);
+	assert.deepEqual(info.stores.map((s) => s.date), [TODAY, "2026-12-22"]);
+});
+
 test("a problem with a main price list stops the build", async (t) => {
 	await assert.rejects(build(t, [source("lidl", { minRows: 2 })], { lidl: [line({ format: "lidl" })] }), /only 1 current prices/);
 });

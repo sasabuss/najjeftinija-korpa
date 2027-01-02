@@ -184,6 +184,7 @@ function renderTag(r) {
 	const ties = r.stores.filter((q) => q !== n && q.total === n.total && q.missing.length === n.missing.length).map((q) => q.store.name);
 	const savings = place.shop ? comparedToChosen(r) : r.savings > 0 ? `Štediš ${formatMoney(r.savings)} u odnosu na ${x.store.name}` : r.comparableCount > 1 ? "Cena je ista u svim radnjama koje imaju spisak" : "Nijedna druga radnja nema iste stavke za poređenje";
 	const smallPrint = [
+		olderPrices(n.store) && `${n.store.name}: ${olderPrices(n.store)}`,
 		!place.shop && r.savings > 0 && r.comparableCount > 2 && `Prosečna ušteda: ${formatMoney(r.averageSavings)}`,
 		ties.length && `Ista cena: ${ties.join(", ")}`,
 		n.missing.length && `Nedostaje ${plural(n.missing.length, "stavka", "stavke", "stavki")}`,
@@ -199,6 +200,9 @@ function renderTag(r) {
 
 const VISIBLE_STORES = 5;
 let showAllStores = false;
+
+/** Tells the shopper when a store's price list is older than the newest one. */
+const olderPrices = (store) => (store.date && store.date < catalog.info.date ? `cene od ${formatDate(store.date).replace(/\.$/, "")}` : "");
 
 const mapAnchor = (shop) => el("a", { className: "map-link", href: mapLink(shop, storeName(shop.store)), target: "_blank", rel: "noopener noreferrer" }, "Otvori u Google mapama");
 
@@ -223,6 +227,7 @@ function renderStores(r) {
 			q.missing.length ? `Nema ${plural(q.missing.length, "stavku", "stavke", "stavki")}` : "Ima ceo spisak",
 			q.substituted && `ubačeno drugo: ${plural(q.substituted, "proizvod", "proizvoda", "proizvoda")}`,
 			q !== r.best && q.missing.length === r.best.missing.length && q.total > r.best.total && `skuplje za ${formatMoney(q.total - r.best.total)}`,
+			olderPrices(q.store),
 		].filter(Boolean).join(", ");
 		const bar = el("i");
 		bar.style.width = `${highest ? (q.total / highest) * 100 : 0}%`;
@@ -258,7 +263,7 @@ function renderReceipt({ best }) {
 	box.replaceChildren(
 		el("h2", {}, best.store.name),
 		...(nearby() ? [el("p", { className: "receipt-date" }, storeLocation(best.store.id)), el("p", { className: "receipt-date" }, mapAnchor(nearby().get(best.store.id).shop))] : []),
-		el("p", { className: "receipt-date" }, `Račun za tvoj spisak, cene od ${formatDate(catalog.info.date)}`),
+		el("p", { className: "receipt-date" }, `Račun za tvoj spisak, cene od ${formatDate(best.store.date ?? catalog.info.date)}`),
 		el("ul", {}, ...best.items.map(row)),
 		el("p", { className: "receipt-total" }, el("span", {}, "Ukupno"), el("span", { className: "price" }, formatMoney(best.total))),
 		el("p", { className: "receipt-note" }, "Cena kese nije uračunata. Informativni pregled, nije fiskalni račun."));
@@ -293,7 +298,7 @@ function listContent() {
 	return {
 		...content,
 		store: best.store.name,
-		address: storeLocation(best.store.id),
+		address: [storeLocation(best.store.id), olderPrices(best.store)].filter(Boolean).join(", "),
 		total: formatMoney(best.total),
 		savings: place.shop ? comparedToChosen(r) : savings > 0 ? `Štediš ${formatMoney(savings)} u odnosu na ${mostExpensive.store.name}` : "",
 		others: stores.filter((q) => q !== best).map((q) => ({ store: q.store.name, total: formatMoney(q.total), note: q.missing.length ? `nema ${plural(q.missing.length, "stavku", "stavke", "stavki")}` : "" })),
