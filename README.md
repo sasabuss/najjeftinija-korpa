@@ -50,7 +50,7 @@ price lists from the chains (CSV, about 110 MB)
 `.github/workflows/publish.yml` runs twice a day and after every change on `main`. It downloads the price lists, builds the catalog, runs the tests and publishes to GitHub Pages. `.github/workflows/tests.yml` runs the tests on every pull request.
 
 - Publishing stops if a price list is older than five days, if a store loses more than 40% of its products, or if prices suddenly shift by more than 35%. The site then keeps the previous prices and GitHub sends an email.
-- Smaller chains are marked `optional`. If their price list cannot be downloaded, is incomplete or is older than five days, the site is published without that chain, and it returns on its own once the list is fine.
+- Smaller chains are marked `optional`. If their price list cannot be downloaded, is incomplete or is older than five days, its last good price list is used for up to five days, and the site shows its date. After that the site is published without that chain, and it returns on its own once the list is fine.
 - The job holds no passwords and may only publish the site.
 - GitHub disables scheduled jobs in a public repository after 60 days without activity. They can be enabled again on the Actions tab. The site warns shoppers when prices are more than three days old.
 

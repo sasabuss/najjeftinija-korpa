@@ -65,7 +65,7 @@ export async function buildCatalog(sources, filePath, today) {
 	const categories = new Map();
 	const report = [];
 	const skipped = [];
-	const activeStores = new Set();
+	const activeStores = new Map(); // store id -> date of its price list
 	let date = "";
 
 	for (const source of sources) {
@@ -79,7 +79,7 @@ export async function buildCatalog(sources, filePath, today) {
 		}
 		for (const r of input.rows) {
 			const store = source.formats[r.format];
-			activeStores.add(store);
+			activeStores.set(store, input.date);
 			const name = tidyName(r.name);
 			const qty = parseQuantity({ ...r, unitPrice: source.unitPriceUnreliable ? null : r.unitPrice, multipacks: source.multipacks });
 			if (!categories.has(r.category)) categories.set(r.category, r.categoryName);
@@ -108,7 +108,7 @@ export async function buildCatalog(sources, filePath, today) {
 		p.type = findType([...p.names].map(simplify), p.cat, p.qty);
 		if (p.brand) p.name = withBrandCase(p.name, p.brand);
 	}
-	return { date, report, skipped, stores: STORES.filter((s) => activeStores.has(s.id)), categories, list };
+	return { date, report, skipped, stores: STORES.filter((s) => activeStores.has(s.id)).map((s) => ({ ...s, date: activeStores.get(s.id) })), categories, list };
 }
 
 /**
