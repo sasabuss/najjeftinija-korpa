@@ -29,6 +29,22 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
+      # Pictures change only when this list or the script does, so they are made once and kept.
+      - id: picture-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: web/pictures
+          key: pictures-${{ hashFiles('src/pictures.json', 'src/pictures.js', 'scripts/build-pictures.js') }}
+      # Prices matter more than pictures, so a problem here never stops publishing.
+      - id: pictures
+        run: npm run build:pictures
+        continue-on-error: true
+        timeout-minutes: 8
+      - if: steps.pictures.outcome == 'success' && steps.picture-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: web/pictures
+          key: ${{ steps.picture-cache.outputs.cache-primary-key }}
       - run: npm run download
       - run: npm run build:data
       - id: pages

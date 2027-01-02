@@ -19,6 +19,8 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run download
+      # A small sample is enough to show that pictures can be made.
+      - run: npm run build:pictures -- --limit 50
       - run: npm run build:data
       - run: npm test
       - run: npm run build:site

@@ -1,7 +1,7 @@
 // Basket maths. It never touches the page, so it can be tested on its own.
 
 // Field positions of one product in data/products.json.
-export const FIELD = { key: 0, name: 1, brand: 2, cat: 3, qty: 4, unit: 5, weighed: 6, type: 7, words: 8, prices: 9 };
+export const FIELD = { key: 0, name: 1, brand: 2, cat: 3, qty: 4, unit: 5, weighed: 6, type: 7, words: 8, prices: 9, picture: 10 };
 
 const roundMoney = (x) => Math.round(x * 100) / 100;
 
