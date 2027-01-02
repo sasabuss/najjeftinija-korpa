@@ -8,7 +8,7 @@ const COLOR = { text: "#26332e", muted: "#5a6b64", line: "#dbe4de", accent: "#2f
 
 /**
  * "content" holds text that is already formatted:
- * { date, store, total, savings, lines: [{ label, note, cost }], missing, pending, others: [{ store, total, note }] }
+ * { date, store, address, total, savings, lines: [{ label, note, cost }], missing, pending, others: [{ store, total, note }] }
  * "fonts" are { regular, bold } as base64, because the fonts built into PDF have no č, ć or đ.
  */
 export function drawList(jsPDF, fonts, content) {
@@ -56,6 +56,7 @@ export function drawList(jsPDF, fonts, content) {
 		write(content.store, PAGE.margin, 17, { style: "bold", color: COLOR.accent });
 		write(content.total, RIGHT, 17, { style: "bold", align: "right" });
 		y += 6;
+		if (content.address) { write(content.address, PAGE.margin, 11, { color: COLOR.muted }); y += 5; }
 		if (content.savings) write(content.savings, PAGE.margin, 11, { color: COLOR.muted });
 		y += 10;
 	}

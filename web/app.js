@@ -1,8 +1,10 @@
 import { calculateBasket, cheapestOfType, FIELD, packsNeeded, prepareCatalog, currentPrice } from "./basket.js";
-import { buildIndex, lastItem, searchProducts, searchTypes, splitList, suggest, withoutLastItem } from "./search.js";
+import { buildIndex, isSoldIn, lastItem, searchProducts, searchTypes, splitList, suggest, withoutLastItem } from "./search.js";
+import { byDistance, distanceKm, nearbyStores, RADII_KM, readPlace, roundPosition, shopId } from "./shops.js";
 
 const $ = (id) => document.getElementById(id);
 const STORAGE_KEY = "basket-v1";
+const PLACE_KEY = "place-v1";
 const MAX_ITEMS = 100;
 const PAGE_SIZE = 40;
 const QUICK_ADD = ["milk-uht", "bread-white", "eggs", "yogurt", "sunflower-oil", "sugar", "coffee", "chicken-breast", "potatoes", "bananas"];
@@ -47,7 +49,8 @@ let catalog;
 let index;
 let state = { items: [], allowSubstitutes: true, isExample: false };
 let removed = null;
-let picker = null; // { id, type, qty, brand, shown }
+let picker = null; // { id, type, qty, brand, shown, everywhere }
+let place = { origin: null, radius: 0, shop: null };
 
 /* ---------- Keeping the list in the browser ---------- */
 
@@ -128,7 +131,7 @@ function describeItem(s) {
 
 /* ---------- Rendering ---------- */
 
-/** The line under an item: what exactly was counted in the best store. */
+/** The line under an item: what exactly was counted in the chosen store, or in the best one. */
 function includedNote(s, best) {
 	const x = best?.items.find((q) => q.item === s);
 	if (!x) return null;
@@ -157,6 +160,16 @@ function renderList(best) {
 	}));
 }
 
+/** The headline result when the shopper has picked a shop: is it worth going elsewhere? */
+function comparedToChosen(r) {
+	const mine = chosenStore(r);
+	const name = mine.store.name;
+	if (mine === r.best) return r.comparableCount > 1 ? "Tvoja radnja je najjeftinija u blizini" : "Nijedna druga radnja u blizini nema iste stavke za poređenje";
+	if (String(mine.missing) !== String(r.best.missing)) return `Tvoja radnja (${name}) nema ${plural(mine.missing.length, "stavku", "stavke", "stavki")} sa spiska`;
+	const difference = mine.total - r.best.total;
+	return difference > 0 ? `Štediš ${formatMoney(difference)} u odnosu na tvoju radnju (${name})` : `Ista cena kao u tvojoj radnji (${name})`;
+}
+
 function renderTag(r) {
 	const e = $("price-tag");
 	const pending = state.items.filter((s) => s.kind === "text").length;
@@ -166,18 +179,19 @@ function renderTag(r) {
 		return;
 	}
 	const { best: n, mostExpensive: x } = r;
+	const near = nearby();
 	const [whole, cents] = priceFormat.format(n.total).split(",");
 	const ties = r.stores.filter((q) => q !== n && q.total === n.total && q.missing.length === n.missing.length).map((q) => q.store.name);
-	const savings = r.savings > 0 ? `Štediš ${formatMoney(r.savings)} u odnosu na ${x.store.name}` : r.comparableCount > 1 ? "Cena je ista u svim radnjama koje imaju spisak" : "Nijedna druga radnja nema iste stavke za poređenje";
+	const savings = place.shop ? comparedToChosen(r) : r.savings > 0 ? `Štediš ${formatMoney(r.savings)} u odnosu na ${x.store.name}` : r.comparableCount > 1 ? "Cena je ista u svim radnjama koje imaju spisak" : "Nijedna druga radnja nema iste stavke za poređenje";
 	const smallPrint = [
-		r.savings > 0 && r.comparableCount > 2 && `Prosečna ušteda: ${formatMoney(r.averageSavings)}`,
+		!place.shop && r.savings > 0 && r.comparableCount > 2 && `Prosečna ušteda: ${formatMoney(r.averageSavings)}`,
 		ties.length && `Ista cena: ${ties.join(", ")}`,
 		n.missing.length && `Nedostaje ${plural(n.missing.length, "stavka", "stavke", "stavki")}`,
 		n.substituted && `Ubačeno drugo umesto izabranog: ${plural(n.substituted, "proizvod", "proizvoda", "proizvoda")}`,
 		pending && `${plural(pending, "stavka čeka", "stavke čekaju", "stavki čeka")} izbor`,
 	].filter(Boolean).join(". ");
 	e.replaceChildren(
-		el("p", { className: "store" }, n.store.name),
+		el("p", { className: "store" }, n.store.name, near && el("small", {}, storeLocation(n.store.id))),
 		el("p", { className: "amount" }, whole, el("small", {}, `${cents} din`)),
 		el("p", { className: "savings" }, savings),
 		smallPrint && el("p", { className: "small-print" }, `${smallPrint}.`) || "");
@@ -186,14 +200,23 @@ function renderTag(r) {
 const VISIBLE_STORES = 5;
 let showAllStores = false;
 
+function storeLocation(id) {
+	const x = nearby()?.get(id);
+	return x ? `${x.shop.address} (${formatDistance(x)})` : "";
+}
+
 function renderStores(r) {
+	const near = nearby();
+	$("stores-scope").hidden = !near;
+	if (near) $("stores-scope").textContent = `Poredimo ${plural(near.size, "lanac", "lanca", "lanaca")} do ${place.radius} km od ${compareOrigin() === place.shop ? "izabrane radnje" : "tebe"}.`;
+
 	const openStores = new Set([...$("stores").querySelectorAll("details[open]")].map((d) => d.dataset.store));
 	$("all-stores").hidden = !r.best || r.stores.length <= VISIBLE_STORES;
 	$("all-stores").textContent = showAllStores ? "Prikaži samo najpovoljnije" : `Prikaži sve radnje (${r.stores.length})`;
 	$("all-stores").setAttribute("aria-expanded", String(showAllStores));
 	if (!r.best) return $("stores").replaceChildren(el("p", {}, "Poređenje se pojavljuje čim izabereš prvi proizvod."));
 	const highest = Math.max(...r.stores.map((q) => q.total));
-	$("stores").replaceChildren(...r.stores.slice(0, showAllStores ? undefined : VISIBLE_STORES).map((q) => {
+	$("stores").replaceChildren(...r.stores.filter((q, i) => showAllStores || i < VISIBLE_STORES || q.store.id === place.shop?.store).map((q) => {
 		const info = [
 			q.missing.length ? `Nema ${plural(q.missing.length, "stavku", "stavke", "stavki")}` : "Ima ceo spisak",
 			q.substituted && `ubačeno drugo: ${plural(q.substituted, "proizvod", "proizvoda", "proizvoda")}`,
@@ -202,7 +225,7 @@ function renderStores(r) {
 		const bar = el("i");
 		bar.style.width = `${highest ? (q.total / highest) * 100 : 0}%`;
 		const d = el("details", { className: q === r.best ? "best" : "", open: openStores.has(q.store.id) },
-			el("summary", {}, el("span", { className: "store-name" }, q.store.name), el("span", { className: "price" }, formatMoney(q.total)), el("span", { className: "bar" }, bar), el("span", { className: "summary-text" }, info), el("span", { className: "more" }, "Stavke")),
+			el("summary", {}, el("span", { className: "store-name" }, q.store.name, " ", q.store.id === place.shop?.store && el("span", { className: "badge" }, "tvoja radnja"), near?.has(q.store.id) && el("small", {}, storeLocation(q.store.id))), el("span", { className: "price" }, formatMoney(q.total)), el("span", { className: "bar" }, bar), el("span", { className: "summary-text" }, info), el("span", { className: "more" }, "Stavke")),
 			el("ul", { className: "items" }, ...q.items.map((x) => {
 				const wanted = describeItem(x.item).label;
 				if (!x.product) return el("li", {}, el("span", {}, wanted), el("b", {}, "nema"));
@@ -232,15 +255,20 @@ function renderReceipt({ best }) {
 	};
 	box.replaceChildren(
 		el("h2", {}, best.store.name),
+		nearby() && el("p", { className: "receipt-date" }, storeLocation(best.store.id)),
 		el("p", { className: "receipt-date" }, `Račun za tvoj spisak, cene od ${formatDate(catalog.info.date)}`),
 		el("ul", {}, ...best.items.map(row)),
 		el("p", { className: "receipt-total" }, el("span", {}, "Ukupno"), el("span", { className: "price" }, formatMoney(best.total))),
 		el("p", { className: "receipt-note" }, "Cena kese nije uračunata. Informativni pregled, nije fiskalni račun."));
 }
 
+const compareStores = () => calculateBasket(catalog, state.items, { today, allowSubstitutes: state.allowSubstitutes, only: nearby() });
+const chosenStore = (r) => place.shop && r.best && r.stores.find((q) => q.store.id === place.shop.store);
+
 function render() {
-	const r = calculateBasket(catalog, state.items, { today, allowSubstitutes: state.allowSubstitutes });
-	renderList(r.best);
+	const r = compareStores();
+	renderPlace();
+	renderList(chosenStore(r) || r.best);
 	renderTag(r);
 	renderStores(r);
 	renderReceipt(r);
@@ -249,7 +277,8 @@ function render() {
 /* ---------- Downloading the list ---------- */
 
 function listContent() {
-	const { best, stores, savings, mostExpensive } = calculateBasket(catalog, state.items, { today, allowSubstitutes: state.allowSubstitutes });
+	const r = compareStores();
+	const { best, stores, savings, mostExpensive } = r;
 	const label = (s) => `${formatCount(s)} ${describeItem(s).label}`;
 	const content = { date: formatDate(today), lines: [], missing: [], others: [], pending: state.items.filter((s) => s.kind === "text").map((s) => s.t) };
 	if (!best) return content;
@@ -262,8 +291,9 @@ function listContent() {
 	return {
 		...content,
 		store: best.store.name,
+		address: storeLocation(best.store.id),
 		total: formatMoney(best.total),
-		savings: savings > 0 ? `Štediš ${formatMoney(savings)} u odnosu na ${mostExpensive.store.name}` : "",
+		savings: place.shop ? comparedToChosen(r) : savings > 0 ? `Štediš ${formatMoney(savings)} u odnosu na ${mostExpensive.store.name}` : "",
 		others: stores.filter((q) => q !== best).map((q) => ({ store: q.store.name, total: formatMoney(q.total), note: q.missing.length ? `nema ${plural(q.missing.length, "stavku", "stavke", "stavki")}` : "" })),
 	};
 }
@@ -302,7 +332,7 @@ function openPicker(item, query, toBrands = false) {
 	const s = item ?? {};
 	const type = s.kind === "type" ? catalog.typeIndexById.get(s.v) : s.kind === "product" ? catalog.byKey.get(s.k)[FIELD.type] : -1;
 	const text = query ?? s.t ?? (type >= 0 ? catalog.info.types[type].name : s.k ? catalog.byKey.get(s.k)[FIELD.name] : "");
-	picker = { id: s.id ?? null, type, qty: s.qty ?? (type >= 0 ? closestQuantity(catalog.info.types[type], s) : 0), brand: "", shown: PAGE_SIZE };
+	picker = { id: s.id ?? null, type, qty: s.qty ?? (type >= 0 ? closestQuantity(catalog.info.types[type], s) : 0), brand: "", shown: PAGE_SIZE, everywhere: false };
 	$("picker-search").value = text;
 	renderOffers();
 	if (!$("picker").open) $("picker").showModal();
@@ -326,11 +356,15 @@ function choose(next) {
 	else $("picker").close();
 }
 
-const lowestPrice = (p) => p[FIELD.prices].map((c) => ({ ...currentPrice(c, today), store: catalog.info.stores[c[0]].name })).reduce((a, b) => (b.cost < a.cost ? b : a));
+/** The store that search is limited to, as a position in info.stores, or null for all stores. */
+const searchStore = () => (place.shop && !picker?.everywhere ? catalog.info.stores.findIndex((s) => s.id === place.shop.store) : null);
+
+const lowestPrice = (p, store = null) => p[FIELD.prices].filter((c) => store === null || c[0] === store).map((c) => ({ ...currentPrice(c, today), store: catalog.info.stores[c[0]].name })).reduce((a, b) => (b.cost < a.cost ? b : a));
 
 function productButton(p) {
-	const c = lowestPrice(p);
-	const detail = [p[FIELD.brand], p[FIELD.weighed] ? "cena za 1 kg" : formatQuantity(p[FIELD.qty], p[FIELD.unit]), p[FIELD.prices].length > 1 ? `${plural(p[FIELD.prices].length, "radnja", "radnje", "radnji")}, najniže: ${c.store}` : `samo ${c.store}`].filter(Boolean).join(" · ");
+	const store = searchStore();
+	const c = lowestPrice(p, store);
+	const detail = [p[FIELD.brand], p[FIELD.weighed] ? "cena za 1 kg" : formatQuantity(p[FIELD.qty], p[FIELD.unit]), store !== null ? "" : p[FIELD.prices].length > 1 ? `${plural(p[FIELD.prices].length, "radnja", "radnje", "radnji")}, najniže: ${c.store}` : `samo ${c.store}`].filter(Boolean).join(" · ");
 	return el("button", { type: "button", className: "product", onClick: () => choose({ kind: "product", k: p[FIELD.key] }) },
 		el("span", {}, el("b", {}, p[FIELD.name]), " ", c.onSale && el("span", { className: "badge" }, "sniženo"), el("small", {}, detail)),
 		el("span", { className: "price" }, formatMoney(c.cost)));
@@ -345,25 +379,32 @@ function setPicker(changes) {
 
 function renderOffers() {
 	const query = $("picker-search").value;
+	const store = searchStore();
+	const storeName = store === null ? "" : catalog.info.stores[store].name;
 	const parts = [];
 	let products;
+
+	if (place.shop) {
+		const name = catalog.info.stores.find((s) => s.id === place.shop.store).name;
+		parts.push(el("div", { className: "chips" }, chip(`Samo ${name}`, !picker.everywhere, () => setPicker({ everywhere: false, brand: "" })), chip("Sve radnje", picker.everywhere, () => setPicker({ everywhere: true, brand: "" }))));
+	}
 
 	if (picker.type >= 0) {
 		const v = catalog.info.types[picker.type];
 		const fits = (p) => (v.byWeight ? packsNeeded(p, v, picker.qty) > 0 : Math.abs(p[FIELD.qty] / picker.qty - 1) <= v.tol + 1e-9);
-		const prices = catalog.info.stores.map((_, i) => cheapestOfType(catalog, picker.type, picker.qty, i, today)).filter(Boolean);
+		const prices = catalog.info.stores.map((_, i) => (store === null || i === store) && cheapestOfType(catalog, picker.type, picker.qty, i, today)).filter(Boolean);
 		parts.push(el("div", { className: "chips" }, chip("Nazad na pretragu", false, () => { $("picker-search").value = $("picker-search").value || v.name; setPicker({ type: -1, brand: "" }); })));
 		parts.push(el("h3", {}, "Količina"), el("div", { className: "chips" }, ...v.qty.map((k) => chip(formatQuantity(k, v.unit), k === picker.qty, () => setPicker({ qty: k, brand: "" })))));
 		if (prices.length) {
 			const lowest = Math.min(...prices.map((x) => x.price.cost * x.n));
 			parts.push(el("button", { type: "button", className: "any-brand", onClick: () => choose({ kind: "type", v: v.id, qty: picker.qty }) },
-				`Bilo koji proizvođač: ${v.name}, ${formatQuantity(picker.qty, v.unit)}`, el("small", {}, `U svakoj radnji računa se najpovoljnije. Od ${formatMoney(lowest)}.`)));
+				`Bilo koji proizvođač: ${v.name}, ${formatQuantity(picker.qty, v.unit)}`, el("small", {}, store === null ? `U svakoj radnji računa se najpovoljnije. Od ${formatMoney(lowest)}.` : `${storeName}: ${formatMoney(lowest)}. U drugim radnjama računa se njihovo najpovoljnije.`)));
 		}
-		products = catalog.byType[picker.type].filter(fits).sort((a, b) => lowestPrice(a).cost / a[FIELD.qty] - lowestPrice(b).cost / b[FIELD.qty]);
+		products = catalog.byType[picker.type].filter((p) => isSoldIn(p, store) && fits(p)).sort((a, b) => lowestPrice(a, store).cost / a[FIELD.qty] - lowestPrice(b, store).cost / b[FIELD.qty]);
 	} else {
-		const types = searchTypes(index, query).slice(0, 8);
+		const types = searchTypes(index, query, store).slice(0, 8);
 		if (types.length) parts.push(el("h3", {}, "Šta tačno tražiš?"), el("div", { className: "chips" }, ...types.map((i) => chip(catalog.info.types[i].name, false, () => setPicker({ type: i, qty: catalog.info.types[i].qty[0], brand: "" })))));
-		products = searchProducts(index, query);
+		products = searchProducts(index, query, store);
 	}
 
 	// Brands are counted among the best hits, so "mleko" does not suggest sunscreen milk first.
@@ -376,7 +417,8 @@ function renderOffers() {
 	if (products.length) {
 		parts.push(el("h3", {}, plural(products.length, "proizvod", "proizvoda", "proizvoda")), ...products.slice(0, picker.shown).map(productButton));
 		if (products.length > picker.shown) parts.push(el("button", { type: "button", className: "quiet", onClick: () => { picker.shown += PAGE_SIZE; renderOffers(); } }, "Prikaži još"));
-	} else if (query.trim()) parts.push(el("p", { className: "note" }, "Nema takvog proizvoda u cenovnicima. Probaj kraću ili drugu reč."));
+	} else if (store !== null && (query.trim() || picker.type >= 0)) parts.push(el("p", { className: "note" }, `${storeName} nema takav proizvod u cenovniku. Dodirni „Sve radnje“ da ga potražiš i u drugim lancima.`));
+	else if (query.trim()) parts.push(el("p", { className: "note" }, "Nema takvog proizvoda u cenovnicima. Probaj kraću ili drugu reč."));
 	else parts.push(el("p", { className: "note" }, "Ukucaj šta tražiš, na primer mleko ili Moja Kravica."));
 	$("offers").replaceChildren(...parts);
 }
@@ -401,7 +443,8 @@ function takeSuggestion(action) {
 function renderSuggestions() {
 	const query = lastItem($("entry-text").value);
 	if (query.length < 2) return hideSuggestions();
-	const { types, products } = suggest(index, query);
+	const store = place.shop ? catalog.info.stores.findIndex((s) => s.id === place.shop.store) : null;
+	const { types, products } = suggest(index, query, store);
 	if (!types.length && !products.length) return hideSuggestions();
 	const option = (label, detail, price, action) => el("button", { type: "button", className: "suggestion", onClick: () => takeSuggestion(action) },
 		el("span", {}, label, el("small", {}, detail)), price && el("span", { className: "price" }, price));
@@ -411,9 +454,9 @@ function renderSuggestions() {
 			return option(v.name, "Izaberi količinu i proizvođača", null, () => { openPicker(null, v.name); setPicker({ type: i, qty: v.qty[0] }); });
 		}),
 		...products.map((p) => {
-			const c = lowestPrice(p);
+			const c = lowestPrice(p, store);
 			const size = p[FIELD.weighed] ? "cena za 1 kg" : formatQuantity(p[FIELD.qty], p[FIELD.unit]);
-			return option(p[FIELD.name], [size, `najniže: ${c.store}`].filter(Boolean).join(" · "), formatMoney(c.cost), () => { update(() => addItem({ kind: "product", k: p[FIELD.key], n: 1 })); notify(`Dodato: ${p[FIELD.name]}.`); });
+			return option(p[FIELD.name], [size, store === null ? `najniže: ${c.store}` : c.store].filter(Boolean).join(" · "), formatMoney(c.cost), () => { update(() => addItem({ kind: "product", k: p[FIELD.key], n: 1 })); notify(`Dodato: ${p[FIELD.name]}.`); });
 		}),
 		el("button", { type: "button", className: "suggestion quiet", onClick: () => takeSuggestion(() => openPicker(null, query)) }, `Prikaži sve za „${query}“`));
 	const wasHidden = $("suggestions").hidden;
@@ -446,6 +489,123 @@ function bindSuggestions() {
 	});
 	document.addEventListener("pointerdown", (d) => { if (!$("entry").contains(d.target)) hideSuggestions(); });
 	$("entry").addEventListener("focusout", (d) => { if (d.relatedTarget && !$("entry").contains(d.relatedTarget)) hideSuggestions(); });
+}
+
+/* ---------- Nearby shops ---------- */
+
+const SHOPS_SHOWN = 5;
+const FAR_AWAY_KM = 30;
+let showMoreShops = false;
+
+const shops = () => catalog.info.shops ?? [];
+const storeName = (id) => catalog.info.stores.find((s) => s.id === id).name;
+
+function loadPlace() {
+	try {
+		return readPlace(JSON.parse(localStorage.getItem(PLACE_KEY)), shops());
+	} catch {
+		return readPlace(null, shops());
+	}
+}
+
+function setPlace(changes) {
+	Object.assign(place, changes);
+	try {
+		localStorage.setItem(PLACE_KEY, JSON.stringify({ ...place, shop: place.shop && shopId(place.shop) }));
+	} catch { /* The app still works without storage. */ }
+	placeMessage("");
+	render();
+}
+
+function placeMessage(text) {
+	$("place-message").textContent = text;
+	$("place-message").hidden = !text;
+}
+
+/** Where distances are measured from. A shop picked in another town is compared with the shops around it. */
+function compareOrigin() {
+	const { origin, shop } = place;
+	return shop && (!origin || distanceKm(origin, shop) > FAR_AWAY_KM) ? shop : origin;
+}
+
+/** Chains to compare, with their nearest shop. Null means all chains: no location yet, or nothing is near. */
+function nearby() {
+	const origin = compareOrigin();
+	if (!origin) return null;
+	const found = nearbyStores(shops(), origin, place.radius, place.shop);
+	return found.size ? found : null;
+}
+
+function formatDistance({ shop, km }) {
+	const distance = km < 1 ? `${Math.round(km * 100) * 10} m` : `${new Intl.NumberFormat("sr-Latn-RS", { maximumFractionDigits: 1 }).format(km)} km`;
+	return shop.approx ? `oko ${distance}` : distance;
+}
+
+const LOCATION_ERRORS = {
+	1: "Pristup lokaciji nije dozvoljen. Dozvoli ga u podešavanjima pregledača ili izaberi radnju sa spiska.",
+	2: "Uređaj trenutno ne može da odredi lokaciju. Izaberi radnju sa spiska.",
+	3: "Određivanje lokacije traje predugo. Pokušaj ponovo ili izaberi radnju sa spiska.",
+};
+
+function locate(button) {
+	if (!navigator.geolocation) return placeMessage(LOCATION_ERRORS[2]);
+	button.disabled = true;
+	button.textContent = "Tražim lokaciju…";
+	navigator.geolocation.getCurrentPosition(
+		({ coords }) => {
+			setPlace({ origin: roundPosition(coords) });
+			if (coords.accuracy > 1000) placeMessage("Lokacija je gruba procena, pa udaljenosti možda nisu tačne. Na telefonu je preciznija.");
+		},
+		(err) => { renderPlace(); placeMessage(LOCATION_ERRORS[err.code] ?? LOCATION_ERRORS[2]); },
+		{ enableHighAccuracy: true, timeout: 15_000, maximumAge: 300_000 });
+}
+
+function shopSelect() {
+	const select = el("select", { id: "shop-select" }, el("option", { value: "" }, "Izaberi radnju"));
+	for (const { id, name } of catalog.info.stores) {
+		const own = shops().filter((s) => s.store === id);
+		if (own.length) select.append(el("optgroup", { label: name }, ...own.map((s) => el("option", { value: shopId(s) }, `${name}, ${s.address}`))));
+	}
+	select.addEventListener("change", () => setPlace({ shop: shops().find((s) => shopId(s) === select.value) ?? null }));
+	return el("div", { className: "shop-select" }, el("label", { htmlFor: "shop-select" }, place.origin ? "Ili izaberi drugu radnju" : "Ili izaberi radnju sa spiska"), select);
+}
+
+function renderPlace() {
+	$("place").hidden = !shops().length;
+	if ($("place").hidden) return;
+	const quiet = (text, onClick) => el("button", { type: "button", className: "quiet", onClick }, text);
+	const radius = () => el("div", { className: "chips", role: "group", "aria-label": "Koliko daleko poredimo" }, ...RADII_KM.map((km) => chip(`do ${km} km`, km === place.radius, () => setPlace({ radius: km }))));
+	const parts = [];
+
+	if (place.shop) {
+		const [mine] = byDistance([place.shop], place.origin ?? place.shop);
+		parts.push(
+			el("div", { className: "chosen-shop" },
+				el("p", {}, "Kupuješ u radnji ", el("b", {}, storeName(place.shop.store)), el("small", {}, place.origin ? `${place.shop.address} (${formatDistance(mine)})` : place.shop.address)),
+				quiet("Promeni", () => setPlace({ shop: null }))),
+			el("p", { className: "scope" }, "Pretraga prikazuje samo proizvode iz ove radnje, a ceo spisak poredimo sa radnjama u krugu:"),
+			radius());
+	} else if (place.origin) {
+		const all = byDistance(shops(), place.origin);
+		if (all[0].km > FAR_AWAY_KM) parts.push(el("p", { className: "scope" }, "U tvojoj blizini još nemamo adrese radnji. Za sada su tu samo radnje u Nišu, pa poredimo sve lance."));
+		else {
+			parts.push(
+				el("p", { className: "scope" }, "Izaberi radnju u kojoj kupuješ. Pretraga će prikazivati samo njene proizvode."),
+				el("ul", { className: "shops" }, ...all.slice(0, showMoreShops ? 20 : SHOPS_SHOWN).map((x) => el("li", {},
+					el("button", { type: "button", className: "shop", onClick: () => setPlace({ shop: x.shop }) },
+						el("span", {}, el("b", {}, storeName(x.shop.store)), el("small", {}, x.shop.address)), el("span", { className: "distance" }, formatDistance(x)))))),
+				quiet(showMoreShops ? "Prikaži manje" : "Prikaži još radnji", () => { showMoreShops = !showMoreShops; renderPlace(); }),
+				el("p", { className: "scope" }, "Ceo spisak poredimo sa radnjama u krugu:"),
+				radius());
+			if (!nearby()) parts.push(el("p", { className: "note" }, `Nema radnji do ${place.radius} km od tebe, pa poredimo sve lance. Povećaj krug.`));
+		}
+		parts.push(shopSelect(), quiet("Zaboravi lokaciju", () => setPlace({ origin: null })));
+	} else {
+		const button = el("button", { type: "button", className: "primary" }, "Nađi radnje blizu mene");
+		button.addEventListener("click", () => locate(button));
+		parts.push(el("p", { className: "scope" }, "Izaberi radnju u kojoj kupuješ, pa vidi da li je isti spisak jeftiniji negde u blizini."), button, shopSelect());
+	}
+	$("place-content").replaceChildren(...parts);
 }
 
 /* ---------- Loading ---------- */
@@ -519,6 +679,7 @@ async function start() {
 		return;
 	}
 	state = loadState();
+	place = loadPlace();
 	bindEvents();
 	bindSuggestions();
 	render();

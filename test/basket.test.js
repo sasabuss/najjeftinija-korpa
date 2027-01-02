@@ -82,3 +82,10 @@ test("totals have no rounding errors", () => {
 	const b = prepareCatalog(info, [p("x", 1, -1, [[0, 0.1]]), p("y", 1, -1, [[0, 0.2]])]);
 	assert.equal(inStore(calculateBasket(b, [product("x"), product("y")], { today }), "a").total, 0.3);
 });
+
+test("only the given stores are compared", () => {
+	const r = calculateBasket(catalog, [type("milk", 2)], { today, only: new Set(["a", "c"]) });
+	assert.deepEqual(r.stores.map((x) => x.store.id), ["a", "c"]);
+	assert.equal(r.savings, 20);
+	assert.equal(calculateBasket(catalog, [type("milk")], { today, only: new Set() }).best, null);
+});

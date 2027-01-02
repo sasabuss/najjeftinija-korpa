@@ -4,6 +4,7 @@ import { ageInDays, MAX_AGE_DAYS } from "./checks.js";
 import { parseRow, currentRows } from "./price-list.js";
 import { stripPackCodes, parseQuantity } from "./quantity.js";
 import { STORES } from "./sources.js";
+import SHOPS from "./shops.json" with { type: "json" };
 import { findType, TYPES } from "./types.js";
 
 const ACRONYMS = new Set(["ND", "UHT", "EV", "UMK", "XXL", "XL", "TM", "TB", "PET", "WC", "SPF", "BBQ", "DR", "IPA"]);
@@ -129,6 +130,7 @@ export function forBrowser({ date, report, stores, categories, list }) {
 		date,
 		sources: report.map(({ source, date: d }) => ({ source, date: d })),
 		stores,
+		shops: SHOPS.filter((s) => stores.some((x) => x.id === s.store)),
 		categories: Object.fromEntries([...categories].sort((a, b) => a[0] - b[0])),
 		types: TYPES.map(({ id, name, cat, unit, qty, tol, byWeight }) => ({ id, name, cat: cat[0], unit, qty, tol, ...(byWeight && { byWeight }) })),
 	};

@@ -76,7 +76,11 @@ function rankTypes(index, wanted) {
 		.map((x) => x.i);
 }
 
-export const searchTypes = (index, query) => rankTypes(index, fixTypos(index, terms(query)));
+/** True if the product is sold in the store; without a store, every product counts. */
+export const isSoldIn = (p, store) => store === null || p[FIELD.prices].some((c) => c[0] === store);
+
+/** "store" is a position in info.stores and limits the results to that store; null means all of them. */
+export const searchTypes = (index, query, store = null) => rankTypes(index, fixTypos(index, terms(query))).filter((i) => store === null || index.catalog.byType[i].some((p) => isSoldIn(p, store)));
 
 /** True if the brand starts with the typed words: "coca cola" fits "Coca Cola" and "Coca Cola Zero". */
 const isBrand = (brand, wanted) => brand.length >= wanted.length && wanted.every((r, i) => brand[i] === r.word || r.starts.includes(brand[i]));
@@ -91,7 +95,7 @@ function isOnlyDistributor(name, wanted) {
 }
 
 /** Searches all products; every typed word must start some word of the name. */
-export function searchProducts(index, query) {
+export function searchProducts(index, query, store = null) {
 	const wanted = fixTypos(index, terms(query));
 	if (!wanted.length) return [];
 	const types = rankTypes(index, wanted);
@@ -101,6 +105,7 @@ export function searchProducts(index, query) {
 		const t = index.text[i];
 		if (!wanted.every((r) => matches(t, r))) continue;
 		const p = products[i];
+		if (!isSoldIn(p, store)) continue;
 		let points = Math.min(p[FIELD.prices].length, 6) * 2;
 		// The words may come from another chain's name for the same barcode.
 		if (wanted.every((r) => matches(` ${index.names[i].join(" ")}`, r))) points += 8;
@@ -120,9 +125,9 @@ export function searchProducts(index, query) {
 }
 
 /** A few quick choices for what is being typed: grocery types first, then products. */
-export function suggest(index, query, limit = 7) {
-	const types = searchTypes(index, query).slice(0, 3);
-	return { types, products: searchProducts(index, query).slice(0, limit - types.length) };
+export function suggest(index, query, store = null, limit = 7) {
+	const types = searchTypes(index, query, store).slice(0, 3);
+	return { types, products: searchProducts(index, query, store).slice(0, limit - types.length) };
 }
 
 /** The item being typed: the last one, so "mleko, hle" gives "hle". */

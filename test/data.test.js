@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { calculateBasket, FIELD, prepareCatalog } from "../web/basket.js";
-import { buildIndex, searchProducts, searchTypes, suggest } from "../web/search.js";
+import { buildIndex, isSoldIn, searchProducts, searchTypes, suggest } from "../web/search.js";
 import { simplify } from "../web/text.js";
 
 const readData = (f) => JSON.parse(readFileSync(new URL(`../web/data/${f}.json`, import.meta.url), "utf8"));
@@ -71,6 +71,15 @@ test("real catalog", { skip: !hasData && "web/data is missing" }, async (t) => {
 		assert.equal(milk.types.length + milk.products.length, 7);
 		assert.match(suggest(index, "coca co").products[0][FIELD.brand], /^coca cola/i);
 		assert.deepEqual(suggest(index, "xqzw"), { types: [], products: [] });
+	});
+
+	await t.test("a search limited to one store returns only what it sells", () => {
+		const store = info.stores.findIndex((s) => s.id === "lidl");
+		const found = searchProducts(index, "mleko", store);
+		assert.ok(found.length > 5 && found.length < searchProducts(index, "mleko").length);
+		const { types, products } = suggest(index, "mle", store);
+		for (const p of [...found, ...products]) assert.ok(isSoldIn(p, store), p[FIELD.name]);
+		for (const i of types) assert.ok(catalog.byType[i].some((p) => isSoldIn(p, store)));
 	});
 
 	await t.test("one typo still finds the product", () => {
