@@ -71,8 +71,9 @@ function resolveItem(catalog, item, store, today, allowSubstitutes) {
  * Prices the whole list in every store and ranks the stores.
  * A store with missing items never ranks above one that has more of the list,
  * and savings are measured only against stores missing the same items.
+ * "only" limits the comparison to the given store ids, for example those nearby.
  */
-export function calculateBasket(catalog, items, { today, allowSubstitutes = true } = {}) {
+export function calculateBasket(catalog, items, { today, allowSubstitutes = true, only = null } = {}) {
 	const chosen = items.filter((s) => s.kind !== "text");
 	const stores = catalog.info.stores.map((r, i) => {
 		const resolved = chosen.map((s) => ({ item: s, ...resolveItem(catalog, s, i, today, allowSubstitutes) }));
@@ -83,11 +84,11 @@ export function calculateBasket(catalog, items, { today, allowSubstitutes = true
 			substituted: resolved.filter((x) => x.substituted).length,
 			total: roundMoney(resolved.reduce((z, x) => z + (x.cost ?? 0), 0)),
 		};
-	});
+	}).filter((r) => !only || only.has(r.store.id));
 	stores.sort((a, b) => a.missing.length - b.missing.length || a.total - b.total || a.substituted - b.substituted);
 
 	const first = stores[0];
-	if (!chosen.length || first.missing.length === chosen.length) return { stores, best: null, savings: 0, averageSavings: 0, comparableCount: 0 };
+	if (!first || !chosen.length || first.missing.length === chosen.length) return { stores, best: null, savings: 0, averageSavings: 0, comparableCount: 0 };
 	const missingKey = String(first.missing);
 	const comparable = stores.filter((r) => String(r.missing) === missingKey);
 	const mostExpensive = Math.max(...comparable.map((r) => r.total));

@@ -28,5 +28,5 @@ test("hosting gets the same headers as the local server", () => {
 });
 
 test("the code never inserts HTML from data", () => {
-	for (const f of ["app.js", "basket.js", "pdf.js", "search.js", "text.js"]) assert.doesNotMatch(readFileSync(new URL(`../web/${f}`, import.meta.url), "utf8"), /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
+	for (const f of ["app.js", "basket.js", "pdf.js", "search.js", "shops.js", "text.js"]) assert.doesNotMatch(readFileSync(new URL(`../web/${f}`, import.meta.url), "utf8"), /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
 });

@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="modulepreload" href="basket.js">
 <link rel="modulepreload" href="search.js">
+<link rel="modulepreload" href="shops.js">
 <link rel="modulepreload" href="text.js">
 </head>
 <body>
@@ -24,6 +25,12 @@
 	</div>
 </header>
 <main class="container">
+	<div class="shopping">
+	<section id="place" class="place" aria-labelledby="place-heading" hidden>
+		<h2 id="place-heading">Radnje u blizini</h2>
+		<p id="place-message" class="note" role="status" hidden></p>
+		<div id="place-content"></div>
+	</section>
 	<section aria-labelledby="list-heading">
 		<div class="heading-row">
 			<h2 id="list-heading">Tvoj spisak</h2>
@@ -44,9 +51,11 @@
 		<p id="notice" class="note" role="status" hidden></p>
 		<ul id="list" class="list"></ul>
 	</section>
+	</div>
 	<div class="results">
 	<section aria-labelledby="stores-heading">
 		<h2 id="stores-heading">Ceo spisak po radnjama</h2>
+		<p id="stores-scope" class="scope" hidden></p>
 		<label class="toggle"><input type="checkbox" id="allow-substitutes" checked> <span>Ako radnja nema izabrani proizvod, računaj najpovoljniji sličan</span></label>
 		<div id="stores" class="stores"></div>
 		<button type="button" id="all-stores" class="quiet" aria-controls="stores" hidden></button>
@@ -56,7 +65,8 @@
 </main>
 <footer class="container">
 	<p id="data-source"></p>
-	<p>Cene su iz zvaničnih cenovnika koje lanci objavljuju za <a href="https://data.gov.rs" rel="noopener noreferrer">Portal otvorenih podataka</a>. Poredimo lance koji imaju radnje u Nišu; u Metrou se kupuje samo uz njihovu karticu. Cena na kasi može da se razlikuje po objektu. Spisak se čuva samo u tvom pregledaču.</p>
+	<p>Cene su iz zvaničnih cenovnika koje lanci objavljuju za <a href="https://data.gov.rs" rel="noopener noreferrer">Portal otvorenih podataka</a>. Poredimo lance koji imaju radnje u Nišu; u Metrou se kupuje samo uz njihovu karticu. Cena na kasi može da se razlikuje po objektu. Spisak i lokacija ostaju samo u tvom pregledaču i nikome se ne šalju.</p>
+	<p>Položaj radnji: zvanični spiskovi lanaca i <a href="https://overturemaps.org" rel="noopener noreferrer">Overture Maps</a>. Udaljenost je vazdušnom linijom.</p>
 </footer>
 <dialog id="picker" aria-labelledby="picker-heading">
 	<div class="picker-top">
