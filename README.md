@@ -55,7 +55,7 @@ price lists from the chains (CSV, about 110 MB)
 
 - **No server and no database.** The site is only files. That is cheaper, faster and leaves no server to attack. A server becomes necessary only for accounts or for sharing lists between devices.
 - **The list stays with the shopper**, in their browser. We collect no personal data.
-- **The location stays there too.** The browser asks for permission only after a tap, the position is rounded to about 100 m and is never sent anywhere. Distances are worked out on the device, in a straight line.
+- **The location stays there too.** The browser asks for permission when the page opens, unless the shopper chose "Zaboravi lokaciju". The position is rounded to about 100 m and is never sent anywhere. Distances are worked out on the device, in a straight line.
 - **A chosen shop limits the search, not the comparison.** The whole list is still compared with every chain that has a shop within the radius.
 - **A store with an incomplete basket cannot win**, and savings are measured only against stores missing the same items.
 - **Substitutes are always marked** and can be turned off.

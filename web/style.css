@@ -88,12 +88,14 @@ textarea, input[type="search"] { width: 100%; min-height: 48px; padding: 10px 14
 .place .chip[aria-pressed="true"] { background: var(--text) }
 .place .note { background: var(--background) }
 .scope { margin-block: 8px; color: var(--muted); font-size: 16px }
+.place h3 { margin: 18px 0 8px; font-size: 17px; font-weight: 600 }
 .shops { border-top: 1px solid var(--line) }
 .shops li { border-bottom: 1px solid var(--line) }
 .shop { width: 100%; min-height: 52px; padding: 6px 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; text-align: start; line-height: 1.3; border-radius: 0 }
 .shop b, .distance { font-weight: 600 }
 .distance { white-space: nowrap; font-variant-numeric: tabular-nums }
 .shop small, .chosen-shop small, .store-name small { display: block; font-weight: 400; color: var(--muted); font-size: 15px }
+.map-link { display: inline-block; padding-block: 8px; font-size: 16px }
 .chosen-shop { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 8px }
 .price-tag .store small { display: block; margin-top: 6px; font: 400 16px/1.3 Barlow, system-ui, sans-serif; color: var(--muted) }
 .shop-select { margin-top: 14px }

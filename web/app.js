@@ -1,6 +1,6 @@
 import { calculateBasket, cheapestOfType, FIELD, packsNeeded, prepareCatalog, currentPrice } from "./basket.js";
 import { buildIndex, isSoldIn, lastItem, searchProducts, searchTypes, splitList, suggest, withoutLastItem } from "./search.js";
-import { byDistance, distanceKm, nearbyStores, RADII_KM, readPlace, roundPosition, shopId } from "./shops.js";
+import { byDistance, CITY_CENTER, distanceKm, mapLink, nearbyStores, RADII_KM, readPlace, roundPosition, shopId } from "./shops.js";
 
 const $ = (id) => document.getElementById(id);
 const STORAGE_KEY = "basket-v1";
@@ -50,7 +50,7 @@ let index;
 let state = { items: [], allowSubstitutes: true, isExample: false };
 let removed = null;
 let picker = null; // { id, type, qty, brand, shown, everywhere }
-let place = { origin: null, radius: 0, shop: null };
+let place = { origin: null, radius: 0, declined: false, shop: null };
 
 /* ---------- Keeping the list in the browser ---------- */
 
@@ -200,6 +200,8 @@ function renderTag(r) {
 const VISIBLE_STORES = 5;
 let showAllStores = false;
 
+const mapAnchor = (shop) => el("a", { className: "map-link", href: mapLink(shop, storeName(shop.store)), target: "_blank", rel: "noopener noreferrer" }, "Otvori u Google mapama");
+
 function storeLocation(id) {
 	const x = nearby()?.get(id);
 	return x ? `${x.shop.address} (${formatDistance(x)})` : "";
@@ -255,7 +257,7 @@ function renderReceipt({ best }) {
 	};
 	box.replaceChildren(
 		el("h2", {}, best.store.name),
-		nearby() && el("p", { className: "receipt-date" }, storeLocation(best.store.id)),
+		...(nearby() ? [el("p", { className: "receipt-date" }, storeLocation(best.store.id)), el("p", { className: "receipt-date" }, mapAnchor(nearby().get(best.store.id).shop))] : []),
 		el("p", { className: "receipt-date" }, `Račun za tvoj spisak, cene od ${formatDate(catalog.info.date)}`),
 		el("ul", {}, ...best.items.map(row)),
 		el("p", { className: "receipt-total" }, el("span", {}, "Ukupno"), el("span", { className: "price" }, formatMoney(best.total))),
@@ -496,6 +498,7 @@ function bindSuggestions() {
 const SHOPS_SHOWN = 5;
 const FAR_AWAY_KM = 30;
 let showMoreShops = false;
+let locating = false;
 
 const shops = () => catalog.info.shops ?? [];
 const storeName = (id) => catalog.info.stores.find((s) => s.id === id).name;
@@ -542,23 +545,41 @@ function formatDistance({ shop, km }) {
 }
 
 const LOCATION_ERRORS = {
-	1: "Pristup lokaciji nije dozvoljen. Dozvoli ga u podešavanjima pregledača ili izaberi radnju sa spiska.",
+	1: "Pregledač nije dobio dozvolu za lokaciju. Dodirni ikonicu levo od adrese sajta, dozvoli lokaciju i osveži stranicu. Možeš i bez toga: izaberi radnju sa spiska.",
 	2: "Uređaj trenutno ne može da odredi lokaciju. Izaberi radnju sa spiska.",
 	3: "Određivanje lokacije traje predugo. Pokušaj ponovo ili izaberi radnju sa spiska.",
 };
 
-function locate(button) {
+function locate() {
 	if (!navigator.geolocation) return placeMessage(LOCATION_ERRORS[2]);
-	button.disabled = true;
-	button.textContent = "Tražim lokaciju…";
+	locating = true;
+	placeMessage("");
+	renderPlace();
 	navigator.geolocation.getCurrentPosition(
 		({ coords }) => {
-			setPlace({ origin: roundPosition(coords) });
+			locating = false;
+			setPlace({ origin: roundPosition(coords), declined: false });
 			if (coords.accuracy > 1000) placeMessage("Lokacija je gruba procena, pa udaljenosti možda nisu tačne. Na telefonu je preciznija.");
 		},
-		(err) => { renderPlace(); placeMessage(LOCATION_ERRORS[err.code] ?? LOCATION_ERRORS[2]); },
+		(err) => { locating = false; renderPlace(); placeMessage(LOCATION_ERRORS[err.code] ?? LOCATION_ERRORS[2]); },
 		{ enableHighAccuracy: true, timeout: 15_000, maximumAge: 300_000 });
 }
+
+/** Asks for the location when the page opens, unless the shopper told us to forget it or already picked a shop. */
+async function locateOnStart() {
+	if (!shops().length || place.declined) return;
+	let permission = "prompt";
+	try {
+		permission = (await navigator.permissions.query({ name: "geolocation" })).state;
+	} catch { /* Older browsers cannot tell, so we just ask. */ }
+	// With permission already given, the position is refreshed quietly on every visit.
+	if (permission === "granted" || (!place.origin && !place.shop)) locate();
+}
+
+/** Tappable shops, so there is always a list to choose from. */
+const shopList = (found, withDistance) => el("ul", { className: "shops" }, ...found.slice(0, showMoreShops ? undefined : SHOPS_SHOWN).map((x) => el("li", {},
+	el("button", { type: "button", className: "shop", onClick: () => setPlace({ shop: x.shop }) },
+		el("span", {}, el("b", {}, storeName(x.shop.store)), el("small", {}, x.shop.address)), el("span", { className: "distance" }, withDistance ? formatDistance(x) : "Izaberi")))));
 
 function shopSelect() {
 	const select = el("select", { id: "shop-select" }, el("option", { value: "" }, "Izaberi radnju"));
@@ -567,7 +588,7 @@ function shopSelect() {
 		if (own.length) select.append(el("optgroup", { label: name }, ...own.map((s) => el("option", { value: shopId(s) }, `${name}, ${s.address}`))));
 	}
 	select.addEventListener("change", () => setPlace({ shop: shops().find((s) => shopId(s) === select.value) ?? null }));
-	return el("div", { className: "shop-select" }, el("label", { htmlFor: "shop-select" }, place.origin ? "Ili izaberi drugu radnju" : "Ili izaberi radnju sa spiska"), select);
+	return el("div", { className: "shop-select" }, el("label", { htmlFor: "shop-select" }, "Ili izaberi drugu radnju"), select);
 }
 
 function renderPlace() {
@@ -575,13 +596,14 @@ function renderPlace() {
 	if ($("place").hidden) return;
 	const quiet = (text, onClick) => el("button", { type: "button", className: "quiet", onClick }, text);
 	const radius = () => el("div", { className: "chips", role: "group", "aria-label": "Koliko daleko poredimo" }, ...RADII_KM.map((km) => chip(`do ${km} km`, km === place.radius, () => setPlace({ radius: km }))));
+	const more = () => quiet(showMoreShops ? "Prikaži manje" : `Prikaži sve radnje (${shops().length})`, () => { showMoreShops = !showMoreShops; renderPlace(); });
 	const parts = [];
 
 	if (place.shop) {
 		const [mine] = byDistance([place.shop], place.origin ?? place.shop);
 		parts.push(
 			el("div", { className: "chosen-shop" },
-				el("p", {}, "Kupuješ u radnji ", el("b", {}, storeName(place.shop.store)), el("small", {}, place.origin ? `${place.shop.address} (${formatDistance(mine)})` : place.shop.address)),
+				el("p", {}, "Kupuješ u radnji ", el("b", {}, storeName(place.shop.store)), el("small", {}, place.origin ? `${place.shop.address} (${formatDistance(mine)})` : place.shop.address), mapAnchor(place.shop)),
 				quiet("Promeni", () => setPlace({ shop: null }))),
 			el("p", { className: "scope" }, "Pretraga prikazuje samo proizvode iz ove radnje, a ceo spisak poredimo sa radnjama u krugu:"),
 			radius());
@@ -591,19 +613,20 @@ function renderPlace() {
 		else {
 			parts.push(
 				el("p", { className: "scope" }, "Izaberi radnju u kojoj kupuješ. Pretraga će prikazivati samo njene proizvode."),
-				el("ul", { className: "shops" }, ...all.slice(0, showMoreShops ? 20 : SHOPS_SHOWN).map((x) => el("li", {},
-					el("button", { type: "button", className: "shop", onClick: () => setPlace({ shop: x.shop }) },
-						el("span", {}, el("b", {}, storeName(x.shop.store)), el("small", {}, x.shop.address)), el("span", { className: "distance" }, formatDistance(x)))))),
-				quiet(showMoreShops ? "Prikaži manje" : "Prikaži još radnji", () => { showMoreShops = !showMoreShops; renderPlace(); }),
+				shopList(all, true),
+				more(),
 				el("p", { className: "scope" }, "Ceo spisak poredimo sa radnjama u krugu:"),
 				radius());
 			if (!nearby()) parts.push(el("p", { className: "note" }, `Nema radnji do ${place.radius} km od tebe, pa poredimo sve lance. Povećaj krug.`));
 		}
-		parts.push(shopSelect(), quiet("Zaboravi lokaciju", () => setPlace({ origin: null })));
+		parts.push(shopSelect(), quiet("Zaboravi lokaciju", () => setPlace({ origin: null, declined: true })));
 	} else {
-		const button = el("button", { type: "button", className: "primary" }, "Nađi radnje blizu mene");
-		button.addEventListener("click", () => locate(button));
-		parts.push(el("p", { className: "scope" }, "Izaberi radnju u kojoj kupuješ, pa vidi da li je isti spisak jeftiniji negde u blizini."), button, shopSelect());
+		parts.push(
+			el("p", { className: "scope" }, locating ? "Pregledač te pita za lokaciju. Dodirni „Dozvoli“ i odmah ćeš videti najbliže radnje." : "Dozvoli lokaciju da vidiš najbliže radnje. Ostaje na tvom uređaju i nikome se ne šalje."),
+			el("button", { type: "button", className: "primary", disabled: locating, onClick: locate }, locating ? "Čekam lokaciju…" : "Koristi moju lokaciju"),
+			el("h3", {}, "Ili izaberi radnju u Nišu"),
+			shopList(byDistance(shops(), CITY_CENTER), false),
+			more());
 	}
 	$("place-content").replaceChildren(...parts);
 }
@@ -687,5 +710,6 @@ async function start() {
 	else if (state.dropped > 0) notify(`${plural(state.dropped, "proizvoda", "proizvoda", "proizvoda")} sa spiska više nema u cenovnicima, pa su uklonjeni.`);
 	const age = Math.round((Date.parse(today) - Date.parse(catalog.info.date)) / 864e5);
 	$("data-source").textContent = `Cenovnici od ${formatDate(catalog.info.date)} ${age > 3 ? "Podaci su stariji od tri dana, pa cene možda više ne važe. " : ""}${new Intl.NumberFormat("sr-Latn-RS").format(catalog.products.length)} proizvoda.`;
+	locateOnStart();
 }
 start();

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import SHOPS from "../src/shops.json" with { type: "json" };
 import { STORES } from "../src/sources.js";
-import { byDistance, DEFAULT_RADIUS_KM, distanceKm, nearbyStores, readPlace, roundPosition, shopId } from "../web/shops.js";
+import { byDistance, DEFAULT_RADIUS_KM, distanceKm, mapLink, nearbyStores, readPlace, roundPosition, shopId } from "../web/shops.js";
 
 const center = { lat: 43.32, lon: 21.9 };
 // 0.01 degrees of latitude is about 1.11 km.
@@ -32,9 +32,14 @@ test("the chosen shop is always compared, even outside the radius", () => {
 
 test("the stored position is rounded and validated", () => {
 	assert.deepEqual(roundPosition({ latitude: 43.320912, longitude: 21.895771 }), { lat: 43.321, lon: 21.896 });
-	assert.deepEqual(readPlace({ origin: center, radius: 2, shop: "b|street" }, shops), { origin: center, radius: 2, shop: shops[2] });
-	const empty = { origin: null, radius: DEFAULT_RADIUS_KM, shop: null };
+	assert.deepEqual(readPlace({ origin: center, radius: 2, shop: "b|street" }, shops), { origin: center, radius: 2, declined: false, shop: shops[2] });
+	const empty = { origin: null, radius: DEFAULT_RADIUS_KM, declined: false, shop: null };
+	assert.equal(readPlace({ declined: true }, shops).declined, true);
 	for (const raw of [null, {}, "x", { origin: { lat: "43", lon: 21 }, radius: 999, shop: "gone" }, { origin: { lat: 400, lon: 0 } }]) assert.deepEqual(readPlace(raw, shops), empty);
+});
+
+test("a map link names the shop and escapes its address", () => {
+	assert.equal(mapLink({ address: "9. brigade 2 & 4" }, "Čutura"), "https://www.google.com/maps/search/?api=1&query=%C4%8Cutura%2C%209.%20brigade%202%20%26%204%2C%20Ni%C5%A1");
 });
 
 test("the real shops are in Niš, unique and belong to known chains", () => {
